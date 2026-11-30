@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   Activity, Check, Clock3, Code2, ExternalLink, FileText, Globe, HardDrive,
-  Layers3, Lock, MessageSquare, Search, Kanban,
+  Layers3, Lock, MessageSquare, Search, Kanban, 
 } from "lucide-react";
 import { useToast } from "./Toast";
 import {

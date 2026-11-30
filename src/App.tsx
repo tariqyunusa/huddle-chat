@@ -587,7 +587,7 @@ function App() {
                     className="w-full h-full object-cover"
                   />
                 </div>
-                <h1 className="text-4xl font-semibold text-stone-800 font-lora">
+                <h1 className="text-4xl text-stone-800 font-lora">
                   Create a huddle
                 </h1>
               </div>

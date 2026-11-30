@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { BACKEND_HOST, fetchModels, fetchParticipants, updateSessionModel, type ModelOption, type Participant } from "./api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { BACKEND_HOST, fetchModels, fetchParticipants, getSessionRepos, updateSessionModel, type ModelOption, type Participant } from "./api";
 import {
   Plus,
   GitCompareArrows,
@@ -8,6 +8,7 @@ import {
   FileText,
   Loader2,
   X,
+  FileDiff,
 } from "lucide-react";
 import { useToast } from "./Toast";
 import ReactMarkdown from "react-markdown";
@@ -16,6 +17,8 @@ import MermaidDiagram from "./MermaidDiagram";
 import InviteModal from "./InviteModal";
 import RepoPanel from "./RepoPanel";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import PatchPane from "./features/patches/PatchPane";
+import { usePatches } from "./features/patches/usePatches";
 
 type ChatMessage = {
   type: "message" | "thinking" | "error" | "document_shared";
@@ -181,6 +184,12 @@ export default function ChatView({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [repoPanelOpen, setRepoPanelOpen] = useState(false);
+  const [hasAttachedRepo, setHasAttachedRepo] = useState(false);
+  const [patchPaneOpen, setPatchPaneOpen] = useState(false);
+  const [requestedPatch, setRequestedPatch] = useState<{ id: string; requestId: number } | null>(null);
+  const lastPatchFocusAt = useRef(0);
+  const { patches, loading: patchesLoading, error: patchesError, refresh: refreshPatches, decide: decidePatch } = usePatches(sessionId);
+  const pendingPatchCount = patches.filter((patch) => patch.status === "pending").length;
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const attachmentsRef = useRef<Attachment[]>([]);
   const [participants, setParticipants] = useState<Participant[]>([]);
@@ -192,6 +201,7 @@ export default function ChatView({
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
+  const wsCallbacksRef = useRef({ onTitleUpdate, onUsageUpdate });
   const attachMenuRef = useRef<HTMLDivElement>(null);
   const attachButtonRef = useRef<HTMLButtonElement>(null);
   const menuItemsRef = useRef<Array<HTMLButtonElement | null>>([]);
@@ -230,6 +240,28 @@ export default function ChatView({
   }
 
   const showToast = useToast();
+  wsCallbacksRef.current = { onTitleUpdate, onUsageUpdate };
+
+  useEffect(() => {
+    setPatchPaneOpen(false);
+    setRequestedPatch(null);
+    lastPatchFocusAt.current = 0;
+  }, [sessionId]);
+
+  useEffect(() => {
+    let active = true;
+    getSessionRepos(sessionId)
+      .then((repos) => { if (active) setHasAttachedRepo(repos.length > 0); })
+      .catch(() => { if (active) setHasAttachedRepo(false); });
+    return () => { active = false; };
+  }, [sessionId, repoPanelOpen]);
+
+  const markPatchFocused = useCallback(() => {
+    lastPatchFocusAt.current = Date.now();
+  }, []);
+  const consumeRequestedPatch = useCallback(() => {
+    setRequestedPatch(null);
+  }, []);
 
   useEffect(() => {
     setMessages([]);
@@ -250,7 +282,9 @@ export default function ChatView({
     wsRef.current = ws;
 
     ws.onmessage = (event) => {
-      const data = JSON.parse(event.data);
+      let data: any;
+      try { data = JSON.parse(event.data); } catch { return; }
+      if (!data || typeof data.type !== "string") return;
 
       if (data.type === "thinking") {
         setThinking(true);
@@ -270,8 +304,26 @@ export default function ChatView({
         return;
       }
 
+      if (data.type === "patch_proposed") {
+        if (data.session_id && data.session_id !== sessionId) return;
+        const patchId = data.patch?.id;
+        if (typeof patchId !== "string") return;
+        void refreshPatches().then(() => {
+          if (Date.now() - lastPatchFocusAt.current < 4000) return;
+          setPatchPaneOpen(true);
+          setRequestedPatch({ id: patchId, requestId: Date.now() });
+        }).catch(() => undefined);
+        return;
+      }
+
+      if (data.type === "patch_updated") {
+        if (data.session_id && data.session_id !== sessionId) return;
+        void refreshPatches().catch(() => undefined);
+        return;
+      }
+
       if (data.type === "session_title") {
-        onTitleUpdate?.(sessionId, data.title);
+        wsCallbacksRef.current.onTitleUpdate?.(sessionId, data.title);
         return;
       }
 
@@ -281,7 +333,7 @@ export default function ChatView({
       }
 
       if (data.type === "usage") {
-        onUsageUpdate?.(data.tokens_used, data.tokens_limit);
+        wsCallbacksRef.current.onUsageUpdate?.(data.tokens_used, data.tokens_limit);
         return;
       }
       if (data.type === "error") {
@@ -290,9 +342,11 @@ export default function ChatView({
         showToast("error", data.content);
         return;
       }
-      setThinking(false);
-      setStatusLabel(null);
-      setMessages((prev) => [...prev, data]);
+      if (data.type === "message") {
+        setThinking(false);
+        setStatusLabel(null);
+        setMessages((prev) => [...prev, data]);
+      }
     };
     ws.onerror = () => {
       showToast("error", "Connection lost. Try refreshing the page.");
@@ -305,7 +359,7 @@ export default function ChatView({
     };
 
     return () => ws.close();
-  }, [sessionId, displayName, onModelUpdate]);
+  }, [sessionId, displayName, onModelUpdate, refreshPatches, showToast]);
 
   useEffect(() => {
     fetchModels()
@@ -487,6 +541,19 @@ export default function ChatView({
               <Avatar key={p.user_id} name={p.display_name} />
             ))}
           </div>
+          {(hasAttachedRepo || patches.length > 0) && (
+            <button
+              type="button"
+              onClick={() => setPatchPaneOpen((open) => !open)}
+              aria-label={patchPaneOpen ? "Close patch review" : "Open patch review"}
+              aria-expanded={patchPaneOpen}
+              title="Patch review"
+              className={`relative rounded-lg p-2 text-stone-500 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800 ${patchPaneOpen ? "bg-stone-100 dark:bg-stone-800" : ""}`}
+            >
+              <FileDiff size={17} />
+              {pendingPatchCount > 0 && <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-amber-500 px-1 text-center text-[10px] font-semibold leading-4 text-white">{pendingPatchCount}</span>}
+            </button>
+          )}
           <button
             onClick={() => setRepoPanelOpen(true)}
             title="Code repositories"
@@ -502,8 +569,10 @@ export default function ChatView({
         </div>
       </header>
 
+      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div
-        className="relative flex-1 overflow-y-auto w-full"
+        className="relative min-h-0 flex-1 overflow-y-auto w-full"
         onScroll={(event) => {
           const element = event.currentTarget;
           nearBottomRef.current =
@@ -738,6 +807,21 @@ export default function ChatView({
             )}
           </div>
         </div>
+      </div>
+      </div>
+      {patchPaneOpen && (
+        <PatchPane
+          patches={patches}
+          loading={patchesLoading}
+          loadError={patchesError}
+          isHost={isHost}
+          requestedPatch={requestedPatch}
+          onRequestedPatchConsumed={consumeRequestedPatch}
+          onDecision={decidePatch}
+          onClose={() => setPatchPaneOpen(false)}
+          onUserFocus={markPatchFocused}
+        />
+      )}
       </div>
 
       {inviteModalOpen && (
