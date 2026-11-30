@@ -22,6 +22,63 @@ export class ConfirmPrivateError extends Error {
   }
 }
 
+export type Patch = {
+  id: string;
+  path: string;
+  summary: string;
+  status: "pending" | "accepted" | "applied" | "rejected" | "stale";
+  proposed_by: string;
+  created_at: string;
+  decided_at: string | null;
+  diff: string;
+  branch: string | null;
+  commit_sha: string | null;
+  pr_number: number | null;
+  pr_url: string | null;
+  applied_at: string | null;
+  apply_error: string | null;
+};
+
+export class PatchStaleError extends Error {
+  constructor(message = "This patch is stale because the file changed.") {
+    super(message);
+    this.name = "PatchStaleError";
+  }
+}
+
+async function patchRequestError(res: Response): Promise<Error> {
+  const body = await res.json().catch(() => null);
+  const detail = typeof body?.detail === "string" ? body.detail : "Patch request failed";
+  if (res.status === 409 && /stale|file changed/i.test(detail)) {
+    return new PatchStaleError(detail);
+  }
+  return new Error(detail);
+}
+
+export async function getPatches(sessionId: string): Promise<Patch[]> {
+  const res = await apiFetch(`/sessions/${encodeURIComponent(sessionId)}/patches`);
+  if (!res.ok) throw await patchRequestError(res);
+  return res.json();
+}
+
+export async function acceptPatch(sessionId: string, patchId: string): Promise<Patch> {
+  const res = await apiFetch(
+    `/sessions/${encodeURIComponent(sessionId)}/patches/${encodeURIComponent(patchId)}/accept`,
+    { method: "POST" },
+  );
+  if (!res.ok) throw await patchRequestError(res);
+  return res.json();
+}
+
+export async function rejectPatch(sessionId: string, patchId: string): Promise<Patch> {
+  const res = await apiFetch(
+    `/sessions/${encodeURIComponent(sessionId)}/patches/${encodeURIComponent(patchId)}/reject`,
+    { method: "POST" },
+  );
+  if (!res.ok) throw await patchRequestError(res);
+  return res.json();
+}
+
 export async function getSessionRepos(sessionId: string): Promise<SessionRepo[]> {
   const res = await apiFetch(`/sessions/${sessionId}/repos`)
   if (!res.ok) throw new Error("Couldn't load repos")
