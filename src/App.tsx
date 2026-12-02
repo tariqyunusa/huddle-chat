@@ -3,8 +3,10 @@ import SignupForm from "./SignupForm";
 import ChatView from "./chatView";
 import {
   fetchSessions,
+  fetchProjects,
   createSession,
   type SessionSummary,
+  type ProjectSummary,
   getMe,
   redeemSessionInviteLink,
 } from "./api";
@@ -17,6 +19,7 @@ import {
   ListSortDescending,
   ChevronUp,
   ChevronDown,
+  ChevronRight,
   Plus,
   FolderKanban,
 } from "lucide-react";
@@ -71,6 +74,7 @@ function App() {
     localStorage.getItem("huddle_display_name") ?? "Anonymous",
   );
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
+  const [sidebarProjects, setSidebarProjects] = useState<ProjectSummary[]>([]);
   const inviteToken = getInviteTokenFromUrl();
   const redeemingInviteToken = useRef<string | null>(null);
   const sessionsRequestVersion = useRef(0);
@@ -79,6 +83,9 @@ function App() {
   );
   const [projectsOpen, setProjectsOpen] = useState(false);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [projectsExpanded, setProjectsExpanded] = useState(true);
+  const [sessionsExpanded, setSessionsExpanded] = useState(true);
+  const [createProjectRequested, setCreateProjectRequested] = useState(false);
   const showToast = useToast();
   useEffect(() => {
     if (window.location.pathname !== "/auth/callback") return;
@@ -153,6 +160,13 @@ function App() {
     else showToast("error", "Couldn't connect GitHub. Try again.");
     setSettingsSection("connectors");
     setSettingsOpen(true);
+  }, [userId]);
+
+  useEffect(() => {
+    if (!userId) return;
+    fetchProjects().then(setSidebarProjects).catch(() => {
+      showToast("error", "Couldn't load your projects. Try refreshing.");
+    });
   }, [userId]);
 
   useEffect(() => {
@@ -417,60 +431,110 @@ function App() {
               disabled={creating}
               className="button-press no-inset w-full flex items-center gap-2 rounded-lg cursor-pointer px-3 py-1.5 text-sm font-medium text-stone-700 hover:bg-stone-200 transition-colors disabled:opacity-50"
             >
-              <div className="text-lg leading-none bg-stone-100 rounded-xl px-1 py-0.5 flex justify-center items-center">
+              <div className="-translate-x-2 text-lg leading-none bg-stone-100 rounded-xl px-1 py-0.5 flex justify-center items-center">
                 +
               </div>
               {creating ? "Creating…" : "New"}
             </button>
           </div>
 
-          <div className="px-2 pb-2">
-            <button
-              type="button"
-              onClick={openProjects}
-              aria-current={projectsOpen ? "page" : undefined}
-              className={`no-inset flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors ${projectsOpen ? "bg-stone-200 text-stone-900" : "text-stone-600 hover:bg-stone-100"}`}
-            >
-              <FolderKanban size={16} /> Projects
-            </button>
+          <div className="group px-2 pb-1">
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setProjectsExpanded((expanded) => !expanded)}
+                aria-expanded={projectsExpanded}
+                aria-controls="sidebar-projects"
+                className="no-inset flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-2 text-left text-sm font-medium text-stone-600 transition-colors hover:bg-stone-100"
+              >
+                <ChevronRight size={14} className={`shrink-0 transition-transform ${projectsExpanded ? "rotate-90" : ""}`} aria-hidden="true" />
+                Projects
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCreateProjectRequested(true);
+                  openProjects();
+                }}
+                aria-label="Add project"
+                title="Add project"
+                className="no-inset flex size-8 shrink-0 items-center justify-center rounded-lg text-stone-500 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-stone-100 hover:text-stone-800 focus-visible:opacity-100"
+              >
+                <Plus size={16} />
+              </button>
+            </div>
+            <div id="sidebar-projects" hidden={!projectsExpanded} className="ml-5 mt-1 border-l border-stone-200 pl-2">
+              {sidebarProjects.map((project) => (
+                <button
+                  key={project.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedProjectId(project.id);
+                    openProjects();
+                  }}
+                  className={`no-inset block w-full truncate rounded-lg px-3 py-2 text-left text-sm transition-colors ${selectedProjectId === project.id && projectsOpen ? "bg-stone-200 font-medium text-stone-900" : "text-stone-500 hover:bg-stone-100 hover:text-stone-700"}`}
+                >
+                  {project.name}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="flex-1 overflow-y-auto px-2">
-            <p className="px-2 py-2 text-xs font-medium text-stone-400 uppercase tracking-wide">
-              Sessions
-            </p>
-            {sessions.length === 0 && (
-              <p className="px-2 py-2 text-sm text-stone-400">
-                No sessions yet
-              </p>
-            )}
-            {sessions.map((s) => (
-              <div
-                key={s.id}
-                className={`group flex items-center justify-between rounded-lg text-sm transition-colors ${
-                  activeSessionId === s.id
-                    ? "bg-stone-200 text-stone-900"
-                    : "text-stone-600 hover:bg-stone-100"
-                }`}
+            <div className="group flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setSessionsExpanded((expanded) => !expanded)}
+                aria-expanded={sessionsExpanded}
+                aria-controls="sidebar-sessions"
+                className="no-inset flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-2 text-left text-xs font-medium uppercase tracking-wide text-stone-400 hover:text-stone-600"
               >
-                <button
-                  type="button"
-                  onClick={() => openSession(s.id)}
-                  aria-current={activeSessionId === s.id ? "page" : undefined}
-                  className="no-inset min-w-0 flex-1 rounded-lg px-3 py-2 text-left text-[14px] font-medium focus-visible:outline  focus-visible:outline-stone-500"
+                <ChevronRight size={14} className={`shrink-0 transition-transform ${sessionsExpanded ? "rotate-90" : ""}`} aria-hidden="true" />
+                Sessions
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleCreateSession()}
+                disabled={creating}
+                aria-label="Create session"
+                title="Create session"
+                className="no-inset flex size-8 shrink-0 items-center justify-center rounded-lg text-stone-500 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-stone-100 hover:text-stone-800 focus-visible:opacity-100 disabled:cursor-not-allowed"
+              >
+                <Plus size={16} />
+              </button>
+            </div>
+            <div id="sidebar-sessions" hidden={!sessionsExpanded}>
+              {sessions.length === 0 && (
+                <p className="px-2 py-2 text-sm text-stone-400">No sessions yet</p>
+              )}
+              {sessions.map((s) => (
+                <div
+                  key={s.id}
+                  className={`group flex items-center justify-between rounded-lg text-sm transition-colors ${
+                    activeSessionId === s.id
+                      ? "bg-stone-200 text-stone-900"
+                      : "text-stone-600 hover:bg-stone-100"
+                  }`}
                 >
-                  <span className="block truncate">
-                    {s.title || "Untitled session"}
-                  </span>
-                </button>
-                <SessionMenu
-                  sessionId={s.id}
-                  currentTitle={s.title || ""}
-                  onRenamed={handleTitleUpdate}
-                  onDeleted={handleSessionDeleted}
-                />
-              </div>
-            ))}
+                  <button
+                    type="button"
+                    onClick={() => openSession(s.id)}
+                    aria-current={activeSessionId === s.id ? "page" : undefined}
+                    className="no-inset min-w-0 flex-1 rounded-lg px-3 py-2 text-left text-[14px] font-medium focus-visible:outline focus-visible:outline-stone-500"
+                  >
+                    <span className="block truncate">
+                      {s.title || "Untitled session"}
+                    </span>
+                  </button>
+                  <SessionMenu
+                    sessionId={s.id}
+                    currentTitle={s.title || ""}
+                    onRenamed={handleTitleUpdate}
+                    onDeleted={handleSessionDeleted}
+                  />
+                </div>
+              ))}
+            </div>
           </div>
 
           <div className="px-4 py-3 flex items-center justify-between">
@@ -561,6 +625,9 @@ function App() {
               selectedProjectId={selectedProjectId}
               onSelectProject={setSelectedProjectId}
               onOpenSession={openSession}
+              createProjectRequested={createProjectRequested}
+              onCreateProjectRequestHandled={() => setCreateProjectRequested(false)}
+              onProjectsChanged={() => fetchProjects().then(setSidebarProjects)}
               onCreateSession={async (projectId) => handleCreateSession(projectId)}
             />
           ) : activeSessionId ? (
