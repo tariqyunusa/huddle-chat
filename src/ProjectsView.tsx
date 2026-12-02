@@ -15,6 +15,9 @@ type ProjectsViewProps = {
   selectedProjectId: string | null;
   onSelectProject: (projectId: string | null) => void;
   onOpenSession: (sessionId: string) => void;
+  createProjectRequested: boolean;
+  onCreateProjectRequestHandled: () => void;
+  onProjectsChanged: () => Promise<void>;
   onCreateSession: (projectId: string) => Promise<void>;
 };
 
@@ -29,6 +32,9 @@ export default function ProjectsView({
   selectedProjectId,
   onSelectProject,
   onOpenSession,
+  createProjectRequested,
+  onCreateProjectRequestHandled,
+  onProjectsChanged,
   onCreateSession,
 }: ProjectsViewProps) {
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
@@ -57,6 +63,15 @@ export default function ProjectsView({
   useEffect(() => {
     void loadProjects();
   }, []);
+
+  useEffect(() => {
+    if (!createProjectRequested) return;
+    setError("");
+    setName("");
+    setDescription("");
+    setDialogOpen(true);
+    onCreateProjectRequestHandled();
+  }, [createProjectRequested, onCreateProjectRequestHandled]);
 
   useEffect(() => {
     if (!selectedProjectId) {
@@ -95,6 +110,7 @@ export default function ProjectsView({
     try {
       const created = await createProject({ name: cleanName, description: description.trim() || null });
       setProjects((current) => [created, ...current]);
+      void onProjectsChanged();
       setDialogOpen(false);
       setName("");
       setDescription("");
@@ -122,6 +138,7 @@ export default function ProjectsView({
       });
       setProject((current) => current ? { ...current, ...updated } : current);
       setProjects((current) => current.map((item) => item.id === updated.id ? { ...item, ...updated } : item));
+      void onProjectsChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't update project");
     } finally {
@@ -136,6 +153,7 @@ export default function ProjectsView({
     try {
       await deleteProject(project.id);
       setProjects((current) => current.filter((item) => item.id !== project.id));
+      void onProjectsChanged();
       setDeleteOpen(false);
       onSelectProject(null);
     } catch (err) {
