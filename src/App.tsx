@@ -4,9 +4,11 @@ import ChatView from "./chatView";
 import {
   fetchSessions,
   fetchProjects,
+  fetchProject,
   createSession,
   type SessionSummary,
   type ProjectSummary,
+  type ProjectSession,
   getMe,
   redeemSessionInviteLink,
 } from "./api";
@@ -76,6 +78,10 @@ function App() {
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
   const [sessionsLoading, setSessionsLoading] = useState(true);
   const [sidebarProjects, setSidebarProjects] = useState<ProjectSummary[]>([]);
+  const [expandedProjectIds, setExpandedProjectIds] = useState<Set<string>>(() => new Set());
+  const [projectSessions, setProjectSessions] = useState<Record<string, ProjectSession[]>>({});
+  const [loadedProjectIds, setLoadedProjectIds] = useState<Set<string>>(() => new Set());
+  const [loadingProjectIds, setLoadingProjectIds] = useState<Set<string>>(() => new Set());
   const inviteToken = getInviteTokenFromUrl();
   const redeemingInviteToken = useRef<string | null>(null);
   const sessionsRequestVersion = useRef(0);
@@ -269,6 +275,12 @@ function App() {
     setSessions((prev) =>
       prev.map((s) => (s.id === sessionId ? { ...s, title } : s)),
     );
+    setProjectSessions((prev) => Object.fromEntries(
+      Object.entries(prev).map(([projectId, projectItems]) => [
+        projectId,
+        projectItems.map((session) => session.id === sessionId ? { ...session, title } : session),
+      ]),
+    ));
   }
 
   const handleModelUpdate = useCallback((sessionId: string, modelId: string | null, modelName: string) => {
@@ -279,6 +291,12 @@ function App() {
 
   function handleSessionDeleted(sessionId: string) {
     setSessions((prev) => prev.filter((s) => s.id !== sessionId));
+    setProjectSessions((prev) => Object.fromEntries(
+      Object.entries(prev).map(([projectId, projectItems]) => [
+        projectId,
+        projectItems.filter((session) => session.id !== sessionId),
+      ]),
+    ));
     if (activeSessionId === sessionId) {
       setActiveSessionId(null);
       const url = new URL(window.location.href);
@@ -287,13 +305,63 @@ function App() {
     }
   }
 
+  function loadProjectSessions(projectId: string) {
+    if (loadedProjectIds.has(projectId) || loadingProjectIds.has(projectId)) return;
+    setLoadingProjectIds((prev) => new Set(prev).add(projectId));
+    fetchProject(projectId)
+      .then((detail) => {
+        setProjectSessions((current) => {
+          const localSessions = current[projectId] ?? [];
+          return {
+            ...current,
+            [projectId]: [
+              ...localSessions,
+              ...detail.sessions.filter((session) => !localSessions.some((item) => item.id === session.id)),
+            ],
+          };
+        });
+        setLoadedProjectIds((prev) => new Set(prev).add(projectId));
+      })
+      .catch(() => showToast("error", "Couldn't load this project's sessions."))
+      .finally(() => setLoadingProjectIds((prev) => {
+        const next = new Set(prev);
+        next.delete(projectId);
+        return next;
+      }));
+  }
+
+  function toggleProjectSessions(projectId: string) {
+    const isExpanded = expandedProjectIds.has(projectId);
+    setExpandedProjectIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(projectId)) next.delete(projectId);
+      else next.add(projectId);
+      return next;
+    });
+    if (!isExpanded) loadProjectSessions(projectId);
+  }
+
   async function handleCreateSession(projectId?: string) {
     if (!userId) return;
     setCreating(true);
     try {
       const newSession = await createSession("New session", projectId);
-      setSessions((prev) => [newSession, ...prev]);
-      openSession(newSession.id);
+      const createdSession = projectId ? { ...newSession, project_id: projectId } : newSession;
+      setSessions((prev) => [createdSession, ...prev]);
+      if (projectId) {
+        const projectSession: ProjectSession = {
+          id: createdSession.id,
+          title: createdSession.title,
+          created_at: createdSession.created_at,
+        };
+        setProjectSessions((prev) => ({
+          ...prev,
+          [projectId]: [projectSession, ...(prev[projectId] ?? []).filter((session) => session.id !== projectSession.id)],
+        }));
+        setExpandedProjectIds((prev) => new Set(prev).add(projectId));
+        loadProjectSessions(projectId);
+      }
+      openSession(createdSession.id);
     } catch (err) {
       showToast("error", "Couldn't create a new session. Try again.");
     } finally {
@@ -389,6 +457,9 @@ function App() {
     return <BillingCallbackPage />;
   }
 
+  const projectSessionIds = new Set(Object.values(projectSessions).flat().map((session) => session.id));
+  const generalSessions = sessions.filter((session) => !session.project_id && !projectSessionIds.has(session.id));
+
   return (
     <div className="flex h-screen w-screen bg-white  text-stone-800 ">
       <div
@@ -443,6 +514,7 @@ function App() {
             <button
               onClick={() => void handleCreateSession()}
               disabled={creating}
+              aria-label="New session"
               className="button-press no-inset w-full flex items-center gap-2 rounded-lg cursor-pointer px-3 py-1.5 text-sm font-medium text-stone-700 hover:bg-stone-200 transition-colors disabled:opacity-50"
             >
               <div className="-translate-x-2 text-lg leading-none bg-stone-100 rounded-xl px-1 py-0.5 flex justify-center items-center">
@@ -481,20 +553,49 @@ function App() {
             <div id="sidebar-projects" hidden={!projectsExpanded} className="ml-5 mt-1 border-l border-stone-200 pl-2">
               {sidebarProjects.length === 0 ? (
                 <p className="px-3 py-2 text-sm text-stone-400">No projects yet</p>
-              ) : sidebarProjects.map((project) => (
-                <button
-                  key={project.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedProjectId(project.id);
-                    openProjects();
-                  }}
-                  aria-current={selectedProjectId === project.id && projectsOpen ? "page" : undefined}
-                  className={`no-inset block w-full truncate rounded-lg px-3 py-2 text-left text-sm transition-colors ${selectedProjectId === project.id && projectsOpen ? "bg-stone-200 font-medium text-stone-900" : "text-stone-500 hover:bg-stone-100 hover:text-stone-700"}`}
-                >
-                  {project.name}
-                </button>
-              ))}
+              ) : sidebarProjects.map((project) => {
+                const expanded = expandedProjectIds.has(project.id);
+                const projectItems = projectSessions[project.id] ?? [];
+                return (
+                  <div key={project.id}>
+                    <div className="group flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => toggleProjectSessions(project.id)}
+                        aria-expanded={expanded}
+                        aria-controls={`sidebar-project-${project.id}-sessions`}
+                        className={`no-inset flex min-w-0 flex-1 items-center gap-1.5 truncate rounded-lg px-2 py-2 text-left text-sm transition-colors ${expanded ? "text-stone-700" : "text-stone-500 hover:bg-stone-100 hover:text-stone-700"}`}
+                      >
+                        <ChevronRight size={13} className={`shrink-0 transition-transform ${expanded ? "rotate-90" : ""}`} aria-hidden="true" />
+                        <span className="truncate">{project.name}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setSelectedProjectId(project.id); openProjects(); }}
+                        aria-label={`Open ${project.name} project`}
+                        title="Open project details"
+                        className={`no-inset flex size-7 shrink-0 items-center justify-center rounded-lg text-stone-400 transition-colors hover:bg-stone-100 hover:text-stone-700 ${selectedProjectId === project.id && projectsOpen ? "text-stone-800" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100"}`}
+                      >
+                        <FolderKanban size={14} />
+                      </button>
+                    </div>
+                    <div id={`sidebar-project-${project.id}-sessions`} role="region" aria-label={`${project.name} sessions`} hidden={!expanded} className="ml-4 border-l border-stone-200 pl-2">
+                      {loadingProjectIds.has(project.id) ? (
+                        <p className="px-2 py-2 text-xs text-stone-400">Loading sessions...</p>
+                      ) : projectItems.length === 0 ? (
+                        <p className="px-2 py-2 text-xs text-stone-400">No sessions yet</p>
+                      ) : projectItems.map((session) => (
+                        <div key={session.id} className={`group flex items-center justify-between rounded-lg text-sm ${activeSessionId === session.id ? "bg-stone-200 text-stone-900" : "text-stone-600 hover:bg-stone-100"}`}>
+                          <button type="button" onClick={() => openSession(session.id)} aria-current={activeSessionId === session.id ? "page" : undefined} className="no-inset min-w-0 flex-1 rounded-lg px-2 py-2 text-left text-[13px] font-medium focus-visible:outline focus-visible:outline-stone-500">
+                            <span className="block truncate">{session.title || "Untitled session"}</span>
+                          </button>
+                          <SessionMenu sessionId={session.id} currentTitle={session.title || ""} onRenamed={handleTitleUpdate} onDeleted={handleSessionDeleted} />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
 
@@ -508,7 +609,7 @@ function App() {
                 className="no-inset flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-2 text-left text-sm font-medium text-stone-600 transition-colors hover:bg-stone-100"
               >
                 <ChevronRight size={14} className={`shrink-0 transition-transform ${sessionsExpanded ? "rotate-90" : ""}`} aria-hidden="true" />
-                Sessions
+                General
               </button>
               <button
                 type="button"
@@ -521,11 +622,11 @@ function App() {
                 <Plus size={16} />
               </button>
             </div>
-            <div id="sidebar-sessions" hidden={!sessionsExpanded}>
-              {sessions.length === 0 && (
+            <div id="sidebar-sessions" role="region" aria-label="General sessions" hidden={!sessionsExpanded}>
+              {generalSessions.length === 0 && (
                 <p className="px-2 py-2 text-sm text-stone-400">No sessions yet</p>
               )}
-              {sessions.map((s) => (
+              {generalSessions.map((s) => (
                 <div
                   key={s.id}
                   className={`group flex items-center justify-between rounded-lg text-sm transition-colors ${
