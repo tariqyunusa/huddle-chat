@@ -127,11 +127,15 @@ export type ProjectSession = Pick<SessionSummary, "id" | "title" | "created_at">
 export type ProjectSummary = {
   id: string;
   name: string;
+  icon?: string;
   description: string | null;
+  source_folders?: ProjectSourceFolder[];
   created_at: string;
   updated_at: string;
   session_count: number;
 };
+
+export type ProjectSourceFolder = { kind: "local" | "remote"; name: string; path: string };
 
 export type ProjectDetail = ProjectSummary & { sessions: ProjectSession[] };
 
@@ -389,7 +393,8 @@ export async function fetchProject(projectId: string): Promise<ProjectDetail> {
 
 export async function createProject(payload: {
   name: string;
-  description: string | null;
+  icon: string;
+  source_folders: ProjectSourceFolder[];
 }): Promise<ProjectSummary> {
   const res = await apiFetch("/projects", {
     method: "POST",
@@ -405,7 +410,7 @@ export async function createProject(payload: {
 
 export async function updateProject(
   projectId: string,
-  payload: { name: string; description: string | null },
+  payload: { name: string; description?: string | null; source_folders?: ProjectSourceFolder[] },
 ): Promise<ProjectSummary> {
   const res = await apiFetch(`/projects/${encodeURIComponent(projectId)}`, {
     method: "PATCH",
