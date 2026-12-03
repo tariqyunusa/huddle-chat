@@ -163,9 +163,95 @@ button.new-session-button {
     color 150ms ease, background-color 150ms ease, opacity 150ms ease;
 }
 .button-press:active { transform: scale(0.97); }
+.project-dialog-overlay {
+  opacity: 1;
+  transition: opacity 180ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.project-dialog-overlay[data-state="closing"] { opacity: 0; pointer-events: none; }
+.project-dialog-panel {
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+  transform-origin: center;
+}
+.project-dialog-panel[data-state="closing"] {
+  opacity: 0;
+  transform: scale(0.985) translateY(4px);
+}
+.project-dialog-panel > header,
+.project-dialog-panel > label,
+.project-dialog-panel > .project-dialog-name,
+.project-dialog-panel > [role="group"],
+.project-dialog-panel > [role="alert"],
+.project-dialog-panel > footer {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.project-dialog-panel > label { transition-delay: 25ms; }
+.project-dialog-panel > .project-dialog-name { transition-delay: 50ms; }
+.project-dialog-panel > [role="group"] { transition-delay: 75ms; }
+.project-dialog-panel > [role="alert"] { transition-delay: 100ms; }
+.project-dialog-panel > footer { transition-delay: 125ms; }
+.project-dialog-panel[data-state="closing"] > * {
+  opacity: 0;
+  transform: translateY(3px);
+  transition-delay: 0ms;
+}
+.project-dialog-panel button {
+  transition-property: transform, opacity, color, background-color, border-color;
+  transition-duration: 140ms;
+  transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+}
+.project-dialog-popover {
+  transform-origin: top left;
+  transition: opacity 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.project-dialog-section,
+.project-dialog-folder,
+.project-dialog-error {
+  transition: opacity 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.project-dialog-folder[data-removing="true"] {
+  opacity: 0;
+  transform: translateX(6px);
+  pointer-events: none;
+}
+.project-dialog-folder:nth-child(2) { transition-delay: 25ms; }
+.project-dialog-folder:nth-child(3) { transition-delay: 50ms; }
+.project-dialog-folder:nth-child(4) { transition-delay: 75ms; }
+.project-dialog-folder[data-removing="true"] { transition-delay: 0ms; }
+@starting-style {
+  .project-dialog-overlay { opacity: 0; }
+  .project-dialog-panel { opacity: 0; transform: scale(0.97); }
+  .project-dialog-panel > header,
+  .project-dialog-panel > label,
+  .project-dialog-panel > .project-dialog-name,
+  .project-dialog-panel > [role="group"],
+  .project-dialog-panel > [role="alert"],
+  .project-dialog-panel > footer { opacity: 0; transform: translateY(6px); }
+  .project-dialog-popover,
+  .project-dialog-section,
+  .project-dialog-folder,
+  .project-dialog-error { opacity: 0; transform: translateY(4px) scale(0.99); }
+}
 @media (prefers-reduced-motion: reduce) {
   .button-press { transition: none; }
   .button-press:active { transform: none; }
+  .project-dialog-overlay,
+  .project-dialog-panel,
+  .project-dialog-panel > *,
+  .project-dialog-panel button,
+  .project-dialog-popover,
+  .project-dialog-section,
+  .project-dialog-folder,
+  .project-dialog-error { transition: none; }
+  .project-dialog-panel button:active { transform: none; }
+  .project-dialog-folder[data-removing="true"] { transform: none; }
 }
 /* button.new-session-button:hover {
   background-color: #44403c;

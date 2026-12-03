@@ -74,6 +74,7 @@ function App() {
     localStorage.getItem("huddle_display_name") ?? "Anonymous",
   );
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
+  const [sessionsLoading, setSessionsLoading] = useState(true);
   const [sidebarProjects, setSidebarProjects] = useState<ProjectSummary[]>([]);
   const inviteToken = getInviteTokenFromUrl();
   const redeemingInviteToken = useRef<string | null>(null);
@@ -233,14 +234,27 @@ function App() {
     if (!userId) return;
     const requestVersion = ++sessionsRequestVersion.current;
     fetchSessions()
-      .then((loadedSessions) => {
+      .then(async (loadedSessions) => {
+        if (sessionsRequestVersion.current !== requestVersion) return;
+        setSessions(loadedSessions);
+
+        if (!getSessionFromUrl() && !inviteToken) {
+          if (loadedSessions.length > 0) {
+            openSession(loadedSessions[0].id);
+          } else {
+            await handleCreateSession();
+          }
+        }
+
         if (sessionsRequestVersion.current === requestVersion) {
-          setSessions(loadedSessions);
+          setSessionsLoading(false);
         }
       })
-      .catch(() =>
-        showToast("error", "Couldn't load your sessions. Try refreshing."),
-      );
+      .catch(() => {
+        if (sessionsRequestVersion.current !== requestVersion) return;
+        setSessionsLoading(false);
+        showToast("error", "Couldn't load your sessions. Try refreshing.");
+      });
   }, [userId]);
 
   function openSession(id: string) {
@@ -438,6 +452,7 @@ function App() {
             </button>
           </div>
 
+          <div className="flex-1 overflow-y-auto">
           <div className="group px-2 pb-1">
             <div className="flex items-center gap-1">
               <button
@@ -458,13 +473,15 @@ function App() {
                 }}
                 aria-label="Add project"
                 title="Add project"
-                className="no-inset flex size-8 shrink-0 items-center justify-center rounded-lg text-stone-500 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-stone-100 hover:text-stone-800 focus-visible:opacity-100"
+                className="no-inset flex size-8 shrink-0 items-center justify-center rounded-lg text-stone-500 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-stone-100 hover:text-stone-800 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-stone-500"
               >
                 <Plus size={16} />
               </button>
             </div>
             <div id="sidebar-projects" hidden={!projectsExpanded} className="ml-5 mt-1 border-l border-stone-200 pl-2">
-              {sidebarProjects.map((project) => (
+              {sidebarProjects.length === 0 ? (
+                <p className="px-3 py-2 text-sm text-stone-400">No projects yet</p>
+              ) : sidebarProjects.map((project) => (
                 <button
                   key={project.id}
                   type="button"
@@ -472,6 +489,7 @@ function App() {
                     setSelectedProjectId(project.id);
                     openProjects();
                   }}
+                  aria-current={selectedProjectId === project.id && projectsOpen ? "page" : undefined}
                   className={`no-inset block w-full truncate rounded-lg px-3 py-2 text-left text-sm transition-colors ${selectedProjectId === project.id && projectsOpen ? "bg-stone-200 font-medium text-stone-900" : "text-stone-500 hover:bg-stone-100 hover:text-stone-700"}`}
                 >
                   {project.name}
@@ -480,14 +498,14 @@ function App() {
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto px-2">
+          <div className="px-2">
             <div className="group flex items-center gap-1">
               <button
                 type="button"
                 onClick={() => setSessionsExpanded((expanded) => !expanded)}
                 aria-expanded={sessionsExpanded}
                 aria-controls="sidebar-sessions"
-                className="no-inset flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-2 text-left text-xs font-medium uppercase tracking-wide text-stone-400 hover:text-stone-600"
+                className="no-inset flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-2 text-left text-sm font-medium text-stone-600 transition-colors hover:bg-stone-100"
               >
                 <ChevronRight size={14} className={`shrink-0 transition-transform ${sessionsExpanded ? "rotate-90" : ""}`} aria-hidden="true" />
                 Sessions
@@ -498,7 +516,7 @@ function App() {
                 disabled={creating}
                 aria-label="Create session"
                 title="Create session"
-                className="no-inset flex size-8 shrink-0 items-center justify-center rounded-lg text-stone-500 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-stone-100 hover:text-stone-800 focus-visible:opacity-100 disabled:cursor-not-allowed"
+                className="no-inset flex size-8 shrink-0 items-center justify-center rounded-lg text-stone-500 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-stone-100 hover:text-stone-800 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-stone-500 disabled:cursor-not-allowed"
               >
                 <Plus size={16} />
               </button>
@@ -535,6 +553,7 @@ function App() {
                 </div>
               ))}
             </div>
+          </div>
           </div>
 
           <div className="px-4 py-3 flex items-center justify-between">
@@ -645,30 +664,12 @@ function App() {
               onUsageUpdate={handleUsageUpdate}
             />
           ) : (
-            <div className="flex-1 flex flex-col items-center justify-center gap-4">
-              <div className="flex items-center ">
-                <div className="w-24 h-24 ">
-                  <img
-                    src="/huddle-large.svg"
-                    alt="black logo"
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <h1 className="text-4xl text-stone-800 font-lora">
-                  Create a huddle
-                </h1>
-              </div>
-              <p className="text-stone-500 max-w-sm text-center text-base ">
-                Create a session, invite others, and reason through anything
-                together.
+            <div className="flex flex-1 items-center justify-center">
+              <p className="text-sm text-stone-500">
+                {sessionsLoading || creating
+                  ? "Opening your chat…"
+                  : "Your chat couldn’t be opened. Try creating a new session from the sidebar."}
               </p>
-              <button
-                onClick={() => void handleCreateSession()}
-                disabled={creating}
-                className="button-press new-session-button rounded-lg px-5 py-2.5 text-sm cursor-pointer font-medium hover:bg-stone-900 transition-colors disabled:opacity-50"
-              >
-                {creating ? "Creating…" : "New session"}
-              </button>
             </div>
           )}
         </main>
