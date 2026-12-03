@@ -116,6 +116,7 @@ export async function removeRepo(sessionId: string, repoId: string): Promise<voi
 export type SessionSummary = {
   id: string;
   title: string | null;
+  project_id?: string | null;
   model_id?: string | null;
   model_name?: string;
   created_by: string;
