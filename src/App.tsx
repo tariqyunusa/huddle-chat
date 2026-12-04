@@ -101,9 +101,6 @@ function App() {
     getSessionFromUrl(),
   );
   const [projectsOpen, setProjectsOpen] = useState(false);
-  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(
-    null,
-  );
   const [projectsExpanded, setProjectsExpanded] = useState(true);
   const [sessionsExpanded, setSessionsExpanded] = useState(true);
   const [createProjectRequested, setCreateProjectRequested] = useState(false);
@@ -657,18 +654,6 @@ function App() {
                             })()}
                             <span className="truncate">{project.name}</span>
                           </button>
-                          {/* <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedProjectId(project.id);
-                              openProjects();
-                            }}
-                            aria-label={`Open ${project.name} project`}
-                            title="Open project details"
-                            className={`no-inset flex size-7 shrink-0 items-center justify-center rounded-lg text-stone-400 transition-colors hover:bg-stone-100 hover:text-stone-700 ${selectedProjectId === project.id && projectsOpen ? "text-stone-800" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100"}`}
-                          >
-                            <FolderKanban size={14} />
-                          </button> */}
                         </div>
                         <div
                           id={`sidebar-project-${project.id}-sessions`}
@@ -880,9 +865,6 @@ function App() {
         <main className="flex-1 flex flex-col">
           {projectsOpen ? (
             <ProjectsView
-              selectedProjectId={selectedProjectId}
-              onSelectProject={setSelectedProjectId}
-              onOpenSession={openSession}
               createProjectRequested={createProjectRequested}
               onCreateProjectRequestHandled={() =>
                 setCreateProjectRequested(false)
