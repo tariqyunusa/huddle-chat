@@ -651,7 +651,7 @@ function App() {
               onClick={() => void handleCreateSession()}
               disabled={creating}
               aria-label="New session"
-              className="button-press no-inset w-full flex items-center gap-2 rounded-lg cursor-pointer px-3 py-1.5 text-sm font-medium text-stone-700 hover:bg-stone-200 transition-colors disabled:opacity-50"
+              className="button-press no-inset w-full flex items-center gap-2 rounded-lg cursor-pointer px-3 py-1.5 text-base text-stone-600 hover:bg-stone-200 transition-colors disabled:opacity-50"
             >
               <div className="-translate-x-2 text-lg leading-none bg-stone-100 rounded-xl px-1 py-0.5 flex justify-center items-center">
                 +
@@ -668,7 +668,7 @@ function App() {
                   onClick={() => setProjectsExpanded((expanded) => !expanded)}
                   aria-expanded={projectsExpanded}
                   aria-controls="sidebar-projects"
-                  className="no-inset flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-2 text-left text-sm font-medium text-stone-600 transition-colors hover:bg-stone-100"
+                  className="no-inset flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-2 text-left text-md  text-stone-600 transition-colors hover:bg-stone-100"
                 >
                   <ChevronRight
                     size={14}
@@ -711,7 +711,7 @@ function App() {
                             onClick={() => toggleProjectSessions(project.id)}
                             aria-expanded={expanded}
                             aria-controls={`sidebar-project-${project.id}-sessions`}
-                            className={`no-inset flex min-w-0 flex-1 items-center gap-1.5 truncate rounded-lg px-2 py-2 text-left text-sm transition-colors ${expanded ? "text-stone-700" : "text-stone-500 hover:bg-stone-100 hover:text-stone-700"}`}
+                            className={`no-inset flex min-w-0 flex-1 items-center gap-1.5 truncate rounded-lg px-2 py-2 text-left text-base transition-colors ${expanded ? "text-stone-700" : "text-stone-500 hover:bg-stone-100 hover:text-stone-700"}`}
                           >
                             {(() => {
                               const ProjectIconView = getProjectIcon(
@@ -788,7 +788,7 @@ function App() {
                   type="button"
                   onClick={toggleArchived}
                   aria-expanded={archivedOpen}
-                  className="no-inset mt-1 flex w-full items-center gap-1.5 rounded-lg px-2 py-2 text-left text-xs text-stone-400 transition-colors hover:bg-stone-100 hover:text-stone-600"
+                  className="no-inset mt-1 flex w-full items-center gap-1.5 rounded-lg px-2 py-2 text-left text-md text-stone-400 transition-colors hover:bg-stone-100 hover:text-stone-600"
                 >
                   <ChevronRight
                     size={12}
@@ -840,7 +840,7 @@ function App() {
                   onClick={() => setSessionsExpanded((expanded) => !expanded)}
                   aria-expanded={sessionsExpanded}
                   aria-controls="sidebar-sessions"
-                  className="no-inset flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-2 text-left text-sm font-medium text-stone-600 transition-colors hover:bg-stone-100"
+                  className="no-inset flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-2 text-left text-base  text-stone-600 transition-colors hover:bg-stone-100"
                 >
                   <ChevronRight
                     size={14}
@@ -874,7 +874,7 @@ function App() {
                 {generalSessions.map((s) => (
                   <div
                     key={s.id}
-                    className={`group flex items-center justify-between rounded-lg text-sm transition-colors ${
+                    className={`group flex items-center justify-between rounded-lg text-base transition-colors ${
                       activeSessionId === s.id
                         ? "bg-stone-200 text-stone-900"
                         : "text-stone-600 hover:bg-stone-100"
@@ -886,7 +886,7 @@ function App() {
                       aria-current={
                         activeSessionId === s.id ? "page" : undefined
                       }
-                      className="no-inset min-w-0 flex-1 rounded-lg px-3 py-2 text-left text-[14px] font-medium focus-visible:outline focus-visible:outline-stone-500"
+                      className="no-inset min-w-0 flex-1 rounded-lg px-3 py-2 text-left text-[14px] focus-visible:outline focus-visible:outline-stone-500"
                     >
                       <span className="block truncate">
                         {s.title || "Untitled session"}
@@ -1027,7 +1027,7 @@ function App() {
               <p className="text-sm text-stone-500">
                 {sessionsLoading || creating
                   ? "Opening your chat…"
-                  : "Your chat couldn’t be opened. Try creating a new session from the sidebar."}
+                  : "Your chat couldn't be opened. Try creating a new session from the sidebar."}
               </p>
             </div>
           )}
