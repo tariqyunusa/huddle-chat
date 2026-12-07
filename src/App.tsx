@@ -12,7 +12,7 @@ import {
   getMe,
   redeemSessionInviteLink,
 } from "./api";
-import { getProjectIcon } from "./ProjectIcon";
+import { getProjectIcon } from "./projectIcon";
 import Login from "./Login";
 import { useToast } from "./Toast";
 import ForgotPasswordForm from "./ForgotPasswordForm";
@@ -39,6 +39,7 @@ import BillingCallbackPage from "./BillingCallbackPage";
 import SettingsModal from "./SettingsModal";
 import OnboardingInviteScreen from "./OnboardingInviteScreen";
 import ProjectsView from "./ProjectsView";
+import ProjectMenu from "./ProjectMenu";
 
 function getSessionFromUrl(): string | null {
   const params = new URLSearchParams(window.location.search);
@@ -85,6 +86,11 @@ function App() {
   const [expandedProjectIds, setExpandedProjectIds] = useState<Set<string>>(
     () => new Set(),
   );
+  const [archivedProjects, setArchivedProjects] = useState<ProjectSummary[]>(
+    [],
+  );
+  const [archivedOpen, setArchivedOpen] = useState(false);
+  const [archivedLoaded, setArchivedLoaded] = useState(false);
   const [projectSessions, setProjectSessions] = useState<
     Record<string, ProjectSession[]>
   >({});
@@ -249,6 +255,39 @@ function App() {
     setUsage({ tokensUsed, tokensLimit });
   }
 
+  function toggleArchived() {
+    const next = !archivedOpen;
+    setArchivedOpen(next);
+    if (next && !archivedLoaded) {
+      fetchProjects(true)
+        .then((list) => {
+          setArchivedProjects(list);
+          setArchivedLoaded(true);
+        })
+        .catch(() => showToast("error", "Couldn't load archived projects."));
+    }
+  }
+
+  function handleProjectArchivedChange(projectId: string, archived: boolean) {
+    if (archived) {
+      const project = sidebarProjects.find((p) => p.id === projectId);
+      setSidebarProjects((prev) => prev.filter((p) => p.id !== projectId));
+      if (project)
+        setArchivedProjects((prev) => [
+          { ...project, archived_at: new Date().toISOString() },
+          ...prev,
+        ]);
+    } else {
+      const project = archivedProjects.find((p) => p.id === projectId);
+      setArchivedProjects((prev) => prev.filter((p) => p.id !== projectId));
+      if (project)
+        setSidebarProjects((prev) => [
+          { ...project, archived_at: null },
+          ...prev,
+        ]);
+    }
+  }
+
   useEffect(() => {
     if (!userId) return;
     const requestVersion = ++sessionsRequestVersion.current;
@@ -329,6 +368,40 @@ function App() {
       url.searchParams.delete("session");
       window.history.pushState({}, "", url);
     }
+  }
+
+  function handleProjectRenamed(projectId: string, name: string) {
+    setSidebarProjects((prev) =>
+      prev.map((p) => (p.id === projectId ? { ...p, name } : p)),
+    );
+    setArchivedProjects((prev) =>
+      prev.map((p) => (p.id === projectId ? { ...p, name } : p)),
+    );
+  }
+
+  function handleProjectDeleted(projectId: string) {
+    setSidebarProjects((prev) => prev.filter((p) => p.id !== projectId));
+    setArchivedProjects((prev) => prev.filter((p) => p.id !== projectId));
+    setProjectSessions((prev) => {
+      const next = { ...prev };
+      delete next[projectId];
+      return next;
+    });
+    setExpandedProjectIds((prev) => {
+      const next = new Set(prev);
+      next.delete(projectId);
+      return next;
+    });
+    setLoadedProjectIds((prev) => {
+      const next = new Set(prev);
+      next.delete(projectId);
+      return next;
+    });
+    setSessions((prev) =>
+      prev.map((s) =>
+        s.project_id === projectId ? { ...s, project_id: null } : s,
+      ),
+    );
   }
 
   function loadProjectSessions(projectId: string) {
@@ -654,6 +727,13 @@ function App() {
                             })()}
                             <span className="truncate">{project.name}</span>
                           </button>
+                          <ProjectMenu
+                            projectId={project.id}
+                            currentName={project.name}
+                            onRenamed={handleProjectRenamed}
+                            onDeleted={handleProjectDeleted}
+                            onArchivedChange={handleProjectArchivedChange}
+                          />
                         </div>
                         <div
                           id={`sidebar-project-${project.id}-sessions`}
@@ -704,6 +784,52 @@ function App() {
                     );
                   })
                 )}
+                <button
+                  type="button"
+                  onClick={toggleArchived}
+                  aria-expanded={archivedOpen}
+                  className="no-inset mt-1 flex w-full items-center gap-1.5 rounded-lg px-2 py-2 text-left text-xs text-stone-400 transition-colors hover:bg-stone-100 hover:text-stone-600"
+                >
+                  <ChevronRight
+                    size={12}
+                    className={`shrink-0 transition-transform ${archivedOpen ? "rotate-90" : ""}`}
+                    aria-hidden="true"
+                  />
+                  Archived
+                </button>
+                {archivedOpen &&
+                  (archivedProjects.length === 0 ? (
+                    <p className="px-3 py-2 text-xs text-stone-400">
+                      {archivedLoaded ? "No archived projects" : "Loading…"}
+                    </p>
+                  ) : (
+                    archivedProjects.map((project) => {
+                      const IconView = getProjectIcon(project.icon);
+                      return (
+                        <div
+                          key={project.id}
+                          className="group flex items-center gap-1"
+                        >
+                          <span className="flex min-w-0 flex-1 items-center gap-1.5 truncate px-2 py-2 text-sm text-stone-400">
+                            <IconView
+                              size={14}
+                              className="shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">{project.name}</span>
+                          </span>
+                          <ProjectMenu
+                            archived
+                            projectId={project.id}
+                            currentName={project.name}
+                            onRenamed={handleProjectRenamed}
+                            onDeleted={handleProjectDeleted}
+                            onArchivedChange={handleProjectArchivedChange}
+                          />
+                        </div>
+                      );
+                    })
+                  ))}
               </div>
             </div>
 

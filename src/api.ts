@@ -133,6 +133,7 @@ export type ProjectSummary = {
   source_folders?: ProjectSourceFolder[];
   created_at: string;
   updated_at: string;
+  archived_at?: string | null; 
   session_count: number;
 };
 
@@ -380,8 +381,8 @@ export async function createSession(
   return res.json();
 }
 
-export async function fetchProjects(): Promise<ProjectSummary[]> {
-  const res = await apiFetch("/projects");
+export async function fetchProjects(archived = false): Promise<ProjectSummary[]> {
+  const res = await apiFetch(`/projects?archived=${archived}`);
   if (!res.ok) throw new Error(`Couldn't load projects (${res.status})`);
   return res.json();
 }
@@ -411,7 +412,7 @@ export async function createProject(payload: {
 
 export async function updateProject(
   projectId: string,
-  payload: { name: string; description?: string | null; source_folders?: ProjectSourceFolder[] },
+  payload: { name?: string; icon?: string; description?: string | null; source_folders?: ProjectSourceFolder[]; archived?: boolean },
 ): Promise<ProjectSummary> {
   const res = await apiFetch(`/projects/${encodeURIComponent(projectId)}`, {
     method: "PATCH",
