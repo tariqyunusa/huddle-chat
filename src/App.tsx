@@ -19,7 +19,8 @@ import ForgotPasswordForm from "./ForgotPasswordForm";
 import ResetPasswordPage from "./ResetPasswordPage";
 import {
   Menu,
-  ListSortDescending,
+  PanelLeft,
+  PanelRight,
   ChevronUp,
   ChevronDown,
   ChevronRight,
@@ -622,7 +623,7 @@ function App() {
               title="Collapse sidebar"
               className="composer-btn no-inset hidden h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition-colors md:flex"
             >
-              <ListSortDescending size={16} />
+              <PanelLeft size={16} />
             </button>
             <div className="ml-auto flex items-center gap-1">
               <button
@@ -934,7 +935,7 @@ function App() {
               title="Expand sidebar"
               className="composer-btn no-inset flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition-colors"
             >
-              <ListSortDescending size={16} />
+              <PanelRight size={16} />
             </button>
             <button
               onClick={() => void handleCreateSession()}

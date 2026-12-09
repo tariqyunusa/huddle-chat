@@ -9,6 +9,7 @@ import {
   Loader2,
   X,
   FileDiff,
+  Ellipsis,
 } from "lucide-react";
 import { useToast } from "./Toast";
 import ReactMarkdown from "react-markdown";
@@ -541,25 +542,41 @@ export default function ChatView({
               <Avatar key={p.user_id} name={p.display_name} />
             ))}
           </div>
-          {(hasAttachedRepo || patches.length > 0) && (
-            <button
-              type="button"
-              onClick={() => setPatchPaneOpen((open) => !open)}
-              aria-label={patchPaneOpen ? "Close patch review" : "Open patch review"}
-              aria-expanded={patchPaneOpen}
-              title="Patch review"
-              className={`relative rounded-lg p-2 text-stone-500 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800 ${patchPaneOpen ? "bg-stone-100 dark:bg-stone-800" : ""}`}
+          <details className="relative">
+            <summary
+              aria-label="Code tools"
+              title="Code tools"
+              className="flex size-9 cursor-pointer list-none items-center justify-center rounded-lg text-stone-500 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800 [&::-webkit-details-marker]:hidden"
             >
-              <FileDiff size={17} />
-              {pendingPatchCount > 0 && <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-amber-500 px-1 text-center text-[10px] font-semibold leading-4 text-white">{pendingPatchCount}</span>}
-            </button>
-          )}
-          <button
-            onClick={() => setRepoPanelOpen(true)}
-            title="Code repositories"
-            aria-label="Code repositories"
-            className="no-inset outline-none border-none cursor-pointer"
-          ></button>
+              <Ellipsis size={18} />
+            </summary>
+            <div className="absolute right-0 top-full z-30 mt-2 w-52 rounded-xl border border-stone-200 bg-white p-1.5 shadow-lg dark:border-stone-700 dark:bg-stone-900">
+              <button
+                type="button"
+                onClick={(event) => {
+                  setRepoPanelOpen(true);
+                  event.currentTarget.closest("details")?.removeAttribute("open");
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-stone-700 hover:bg-stone-100 dark:text-stone-200 dark:hover:bg-stone-800"
+              >
+                <GitCompareArrows size={16} /> Code repositories
+              </button>
+              {(hasAttachedRepo || patches.length > 0) && (
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    setPatchPaneOpen((open) => !open);
+                    event.currentTarget.closest("details")?.removeAttribute("open");
+                  }}
+                  aria-expanded={patchPaneOpen}
+                  className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm text-stone-700 hover:bg-stone-100 dark:text-stone-200 dark:hover:bg-stone-800"
+                >
+                  <span className="flex items-center gap-2"><FileDiff size={16} /> Patch review</span>
+                  {pendingPatchCount > 0 && <span className="min-w-5 rounded-full bg-amber-500 px-1.5 text-center text-[10px] font-semibold leading-5 text-white">{pendingPatchCount}</span>}
+                </button>
+              )}
+            </div>
+          </details>
           <button
             onClick={() => setInviteModalOpen(true)}
             className="no-inset outline-none border-none cursor-pointer"
