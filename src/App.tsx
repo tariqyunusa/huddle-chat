@@ -21,11 +21,12 @@ import {
   Menu,
   PanelLeft,
   PanelRight,
-  ChevronUp,
-  ChevronDown,
   ChevronRight,
   Plus,
+  SquarePen,
   FolderKanban,
+  AtSign,
+  Plug,
 } from "lucide-react";
 import SessionMenu from "./SessionMenu";
 import { AnimatePresence } from "motion/react";
@@ -151,13 +152,6 @@ function App() {
   const [userPlan, setUserPlan] = useState<string>(
     localStorage.getItem("huddle_plan") ?? "free",
   );
-
-  const activeIndex = sessions.findIndex((s) => s.id === activeSessionId);
-  const prevSession = activeIndex > 0 ? sessions[activeIndex - 1] : null;
-  const nextSession =
-    activeIndex === -1
-      ? (sessions[0] ?? null)
-      : (sessions[activeIndex + 1] ?? null);
 
   const [usage, setUsage] = useState<{
     tokensUsed: number;
@@ -616,35 +610,17 @@ function App() {
         <div
           className={`flex h-full w-64 shrink-0 flex-col ${sidebarCollapsed ? "md:hidden" : ""}`}
         >
-          <div className="flex items-center justify-between px-3 pt-3">
+          <div className="flex items-center gap-2 px-3 pt-3">
+            <img src="/huddle-logo-side_bar.svg" alt="Huddle" className="h-10 w-10" />
+            <span className="font-lora text-xl font-medium tracking-tight text-stone-900">Huddle</span>
             <button
               onClick={() => setSidebarCollapsed(true)}
               aria-label="Collapse sidebar"
               title="Collapse sidebar"
-              className="composer-btn no-inset hidden h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition-colors md:flex"
+              className="composer-btn no-inset ml-auto hidden h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition-colors md:flex"
             >
               <PanelLeft size={16} />
             </button>
-            <div className="ml-auto flex items-center gap-1">
-              <button
-                onClick={() => prevSession && openSession(prevSession.id)}
-                disabled={!prevSession}
-                aria-label="Previous session"
-                title="Previous session"
-                className="button-press composer-btn no-inset flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition-colors disabled:pointer-events-none disabled:opacity-40"
-              >
-                <ChevronUp size={16} />
-              </button>
-              <button
-                onClick={() => nextSession && openSession(nextSession.id)}
-                disabled={!nextSession}
-                aria-label="Next session"
-                title="Next session"
-                className="button-press composer-btn no-inset flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition-colors disabled:pointer-events-none disabled:opacity-40"
-              >
-                <ChevronDown size={16} />
-              </button>
-            </div>
           </div>
 
           <div className="px-3 py-3">
@@ -654,10 +630,26 @@ function App() {
               aria-label="New session"
               className="button-press no-inset w-full flex items-center gap-2 rounded-lg cursor-pointer px-3 py-1.5 text-base text-stone-600 hover:bg-stone-200 transition-colors disabled:opacity-50"
             >
-              <div className="-translate-x-2 text-lg leading-none bg-stone-100 rounded-xl px-1 py-0.5 flex justify-center items-center">
-                +
-              </div>
+              <SquarePen size={16} />
               {creating ? "Creating…" : "New"}
+            </button>
+            <button
+              type="button"
+              disabled
+              title="Mentions are coming soon"
+              className="no-inset mt-1 flex w-full cursor-not-allowed items-center gap-3 rounded-lg px-3 py-2 text-sm text-stone-400"
+            >
+              <AtSign size={16} /> Mentions
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSettingsSection("connectors");
+                setSettingsOpen(true);
+              }}
+              className="no-inset flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm text-stone-600 transition-colors hover:bg-stone-200"
+            >
+              <Plug size={16} /> Plugins
             </button>
           </div>
 
@@ -929,6 +921,7 @@ function App() {
         {/* Collapsed rail, desktop only */}
         {sidebarCollapsed && (
           <div className="hidden h-full w-12 flex-col items-center gap-1 py-3 md:flex">
+            <img src="/huddle-logo-side_bar.svg" alt="Huddle" className="mb-1 h-8 w-8" />
             <button
               onClick={() => setSidebarCollapsed(false)}
               aria-label="Expand sidebar"
@@ -945,6 +938,25 @@ function App() {
               className="composer-btn no-inset flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition-colors disabled:opacity-50"
             >
               <Plus size={16} />
+            </button>
+            <button
+              disabled
+              aria-label="Mentions"
+              title="Mentions are coming soon"
+              className="composer-btn no-inset flex h-8 w-8 cursor-not-allowed items-center justify-center rounded-lg text-stone-400"
+            >
+              <AtSign size={16} />
+            </button>
+            <button
+              onClick={() => {
+                setSettingsSection("connectors");
+                setSettingsOpen(true);
+              }}
+              aria-label="Plugins"
+              title="Plugins"
+              className="composer-btn no-inset flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition-colors"
+            >
+              <Plug size={16} />
             </button>
             <button
               onClick={openProjects}
