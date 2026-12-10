@@ -27,6 +27,7 @@ import {
   FolderKanban,
   AtSign,
   Plug,
+  Archive,
 } from "lucide-react";
 import SessionMenu from "./SessionMenu";
 import { AnimatePresence } from "motion/react";
@@ -651,9 +652,57 @@ function App() {
             >
               <Plug size={16} /> Plugins
             </button>
+            <button
+              type="button"
+              onClick={toggleArchived}
+              aria-expanded={archivedOpen}
+              aria-controls="sidebar-archived-projects"
+              className="no-inset flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm text-stone-600 transition-colors hover:bg-stone-200"
+            >
+              <Archive size={16} /> Archived
+            </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto">
+          <div className="sidebar-scroll flex-1 overflow-y-auto">
+            {archivedOpen && (
+              <div
+                id="sidebar-archived-projects"
+                className="mx-2 border-l border-stone-200 pl-2"
+              >
+                {archivedProjects.length === 0 ? (
+                  <p className="px-3 py-2 text-xs text-stone-400">
+                    {archivedLoaded ? "No archived projects" : "Loading…"}
+                  </p>
+                ) : (
+                  archivedProjects.map((project) => {
+                    const IconView = getProjectIcon(project.icon);
+                    return (
+                      <div
+                        key={project.id}
+                        className="group flex items-center gap-1"
+                      >
+                        <span className="flex min-w-0 flex-1 items-center gap-1.5 truncate px-2 py-2 text-sm text-stone-400">
+                          <IconView
+                            size={14}
+                            className="shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">{project.name}</span>
+                        </span>
+                        <ProjectMenu
+                          archived
+                          projectId={project.id}
+                          currentName={project.name}
+                          onRenamed={handleProjectRenamed}
+                          onDeleted={handleProjectDeleted}
+                          onArchivedChange={handleProjectArchivedChange}
+                        />
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            )}
             <div className="group px-2 pb-1">
               <div className="flex items-center gap-1">
                 <button
@@ -777,52 +826,6 @@ function App() {
                     );
                   })
                 )}
-                <button
-                  type="button"
-                  onClick={toggleArchived}
-                  aria-expanded={archivedOpen}
-                  className="no-inset mt-1 flex w-full items-center gap-1.5 rounded-lg px-2 py-2 text-left text-md text-stone-400 transition-colors hover:bg-stone-100 hover:text-stone-600"
-                >
-                  <ChevronRight
-                    size={12}
-                    className={`shrink-0 transition-transform ${archivedOpen ? "rotate-90" : ""}`}
-                    aria-hidden="true"
-                  />
-                  Archived
-                </button>
-                {archivedOpen &&
-                  (archivedProjects.length === 0 ? (
-                    <p className="px-3 py-2 text-xs text-stone-400">
-                      {archivedLoaded ? "No archived projects" : "Loading…"}
-                    </p>
-                  ) : (
-                    archivedProjects.map((project) => {
-                      const IconView = getProjectIcon(project.icon);
-                      return (
-                        <div
-                          key={project.id}
-                          className="group flex items-center gap-1"
-                        >
-                          <span className="flex min-w-0 flex-1 items-center gap-1.5 truncate px-2 py-2 text-sm text-stone-400">
-                            <IconView
-                              size={14}
-                              className="shrink-0"
-                              aria-hidden="true"
-                            />
-                            <span className="truncate">{project.name}</span>
-                          </span>
-                          <ProjectMenu
-                            archived
-                            projectId={project.id}
-                            currentName={project.name}
-                            onRenamed={handleProjectRenamed}
-                            onDeleted={handleProjectDeleted}
-                            onArchivedChange={handleProjectArchivedChange}
-                          />
-                        </div>
-                      );
-                    })
-                  ))}
               </div>
             </div>
 
