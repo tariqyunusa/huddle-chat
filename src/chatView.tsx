@@ -8,8 +8,7 @@ import {
   FileText,
   Loader2,
   X,
-  FileDiff,
-  Ellipsis,
+  PanelRight,
 } from "lucide-react";
 import { useToast } from "./Toast";
 import ReactMarkdown from "react-markdown";
@@ -20,6 +19,7 @@ import RepoPanel from "./RepoPanel";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import PatchPane from "./features/patches/PatchPane";
 import { usePatches } from "./features/patches/usePatches";
+import ChatToolsSidebar from "./ChatToolsSidebar";
 
 type ChatMessage = {
   type: "message" | "thinking" | "error" | "document_shared";
@@ -185,6 +185,7 @@ export default function ChatView({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [repoPanelOpen, setRepoPanelOpen] = useState(false);
+  const [toolsSidebarOpen, setToolsSidebarOpen] = useState(false);
   const [hasAttachedRepo, setHasAttachedRepo] = useState(false);
   const [patchPaneOpen, setPatchPaneOpen] = useState(false);
   const [requestedPatch, setRequestedPatch] = useState<{ id: string; requestId: number } | null>(null);
@@ -245,6 +246,7 @@ export default function ChatView({
 
   useEffect(() => {
     setPatchPaneOpen(false);
+    setToolsSidebarOpen(false);
     setRequestedPatch(null);
     lastPatchFocusAt.current = 0;
   }, [sessionId]);
@@ -262,6 +264,9 @@ export default function ChatView({
   }, []);
   const consumeRequestedPatch = useCallback(() => {
     setRequestedPatch(null);
+  }, []);
+  const closeToolsSidebar = useCallback(() => {
+    setToolsSidebarOpen(false);
   }, []);
 
   useEffect(() => {
@@ -311,6 +316,7 @@ export default function ChatView({
         if (typeof patchId !== "string") return;
         void refreshPatches().then(() => {
           if (Date.now() - lastPatchFocusAt.current < 4000) return;
+          setToolsSidebarOpen(false);
           setPatchPaneOpen(true);
           setRequestedPatch({ id: patchId, requestId: Date.now() });
         }).catch(() => undefined);
@@ -542,41 +548,20 @@ export default function ChatView({
               <Avatar key={p.user_id} name={p.display_name} />
             ))}
           </div>
-          <details className="relative">
-            <summary
-              aria-label="Code tools"
-              title="Code tools"
-              className="flex size-9 cursor-pointer list-none items-center justify-center rounded-lg text-stone-500 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800 [&::-webkit-details-marker]:hidden"
-            >
-              <Ellipsis size={18} />
-            </summary>
-            <div className="absolute right-0 top-full z-30 mt-2 w-52 rounded-xl border border-stone-200 bg-white p-1.5 shadow-lg dark:border-stone-700 dark:bg-stone-900">
-              <button
-                type="button"
-                onClick={(event) => {
-                  setRepoPanelOpen(true);
-                  event.currentTarget.closest("details")?.removeAttribute("open");
-                }}
-                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-stone-700 hover:bg-stone-100 dark:text-stone-200 dark:hover:bg-stone-800"
-              >
-                <GitCompareArrows size={16} /> Code repositories
-              </button>
-              {(hasAttachedRepo || patches.length > 0) && (
-                <button
-                  type="button"
-                  onClick={(event) => {
-                    setPatchPaneOpen((open) => !open);
-                    event.currentTarget.closest("details")?.removeAttribute("open");
-                  }}
-                  aria-expanded={patchPaneOpen}
-                  className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm text-stone-700 hover:bg-stone-100 dark:text-stone-200 dark:hover:bg-stone-800"
-                >
-                  <span className="flex items-center gap-2"><FileDiff size={16} /> Patch review</span>
-                  {pendingPatchCount > 0 && <span className="min-w-5 rounded-full bg-amber-500 px-1.5 text-center text-[10px] font-semibold leading-5 text-white">{pendingPatchCount}</span>}
-                </button>
-              )}
-            </div>
-          </details>
+          <button
+            type="button"
+            onClick={() => {
+              if (!toolsSidebarOpen) setPatchPaneOpen(false);
+              setToolsSidebarOpen(!toolsSidebarOpen);
+            }}
+            aria-label={toolsSidebarOpen ? "Close tools sidebar" : "Open tools sidebar"}
+            aria-expanded={toolsSidebarOpen}
+            aria-controls="chat-tools-sidebar"
+            title="Tools"
+            className={`flex size-9 cursor-pointer items-center justify-center rounded-lg transition-colors ${toolsSidebarOpen ? "bg-stone-200 text-stone-800 dark:bg-stone-800 dark:text-stone-100" : "text-stone-500 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800"}`}
+          >
+            <PanelRight size={18} />
+          </button>
           <button
             onClick={() => setInviteModalOpen(true)}
             className="no-inset outline-none border-none cursor-pointer"
@@ -826,6 +811,29 @@ export default function ChatView({
         </div>
       </div>
       </div>
+      {toolsSidebarOpen && (
+        <ChatToolsSidebar
+          hasAttachedRepo={hasAttachedRepo}
+          pendingPatchCount={pendingPatchCount}
+          onOpenRepositories={() => {
+            setToolsSidebarOpen(false);
+            setRepoPanelOpen(true);
+          }}
+          onOpenPatchReview={() => {
+            setToolsSidebarOpen(false);
+            setPatchPaneOpen(true);
+          }}
+          onUploadFile={() => {
+            setToolsSidebarOpen(false);
+            fileInputRef.current?.click();
+          }}
+          onInvitePeople={() => {
+            setToolsSidebarOpen(false);
+            setInviteModalOpen(true);
+          }}
+          onClose={closeToolsSidebar}
+        />
+      )}
       {patchPaneOpen && (
         <PatchPane
           patches={patches}

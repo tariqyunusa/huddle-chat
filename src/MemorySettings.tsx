@@ -2,11 +2,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ConflictError,
   deleteMemoryDoc,
+  deleteMemoryEpisode,
   getMemoryDocs,
+  getMemoryEpisodes,
   getMemoryProcedures,
+  getSharedMemoryDocs,
   patchMemoryDoc,
   putProcedure,
+  putSessionProcedure,
   type MemoryDoc,
+  type MemoryEpisode,
 } from "./api";
 import { BookOpen, Brain, Pencil, Sparkles, Trash2 } from "lucide-react";
 
@@ -48,6 +53,12 @@ function groupForPath(path: string): string {
   if (folder === "topics") return "Topics";
   if (folder === "project" || folder === "projects") return "Projects";
   return folder.charAt(0).toUpperCase() + folder.slice(1);
+}
+
+function groupForDoc(doc: MemoryDoc): string {
+  return doc.scope_type === "session"
+    ? `Shared · ${doc.session_title ?? "Session"}`
+    : doc.kind === "procedural" ? "Instructions" : groupForPath(doc.path);
 }
 
 function groupOrder(group: string): number {
@@ -152,12 +163,12 @@ function MemoryDocRow({
         onClick={() => {
           if (exiting || deletePending) return;
           if (confirmDelete) onCancelDelete();
-          else onEdit();
+          else if (doc.can_edit !== false) onEdit();
         }}
         className="group grid cursor-pointer grid-cols-[minmax(0,220px)_minmax(0,1fr)_auto] items-center gap-3 border-b border-stone-100 px-4 py-4 text-left transition-colors last:border-b-0 hover:bg-stone-50/80 focus-within:bg-stone-50/80 max-sm:grid-cols-[minmax(0,120px)_minmax(0,1fr)_auto] max-sm:gap-2 dark:border-stone-800 dark:hover:bg-stone-800/40 dark:focus-within:bg-stone-800/40"
       >
         <span className="truncate text-sm font-medium text-stone-800 dark:text-stone-100">{humanizedTitle(doc.path)}</span>
-        <span className="truncate text-sm text-stone-500 dark:text-stone-400">{doc.description}</span>
+        <span className="truncate text-sm text-stone-500 dark:text-stone-400">{doc.scope_type === "session" ? `${doc.session_title}: ${doc.description}` : doc.description}</span>
         <div className="flex items-center justify-end gap-2 whitespace-nowrap">
           <span className="text-xs text-stone-400 dark:text-stone-500">{relativeTime(doc.updated_at)}</span>
           {confirmDelete ? <div className="flex items-center gap-1 text-sm" onClick={(event) => event.stopPropagation()}>
@@ -167,15 +178,16 @@ function MemoryDocRow({
               {deletePending ? <span aria-label="Deleting" className="inline-block size-4 animate-spin rounded-full border-2 border-current border-r-transparent align-middle" /> : "Delete"}
             </button>
           </div> : <div className="flex items-center gap-1" onClick={(event) => event.stopPropagation()}>
-            <button id={`memory-edit-${doc.id}`} type="button" disabled={deletePending || exiting} aria-label={`Edit ${humanizedTitle(doc.path)}`} aria-expanded={open} aria-controls={`memory-panel-${doc.id}`} onClick={onEdit} className="flex items-center cursor-pointer gap-1 rounded-lg px-2 py-1.5 text-sm font-medium text-stone-600 opacity-70 no-inset transition-[opacity,background-color,transform] duration-150 hover:bg-stone-100 hover:opacity-100 active:scale-[0.97] group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 disabled:cursor-not-allowed dark:text-stone-300 dark:hover:bg-gray-700">
-              <Pencil size={14} aria-hidden="true" />
-            </button>
-            <button type="button" aria-label={`Delete ${humanizedTitle(doc.path)}`} disabled={deletePending || exiting} onClick={onDeleteAsk} className="rounded-lg p-1.5 text-stone-500 opacity-60 transition-[opacity,background-color,transform] duration-150 no-inset cursor-pointer hover:bg-rose-50 hover:text-rose-700 hover:opacity-100 active:scale-[0.97] group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 disabled:cursor-not-allowed dark:text-stone-400 dark:hover:bg-rose-950 dark:hover:text-rose-300">
-              <Trash2 size={15} aria-hidden="true" />
-            </button>
+            {doc.can_edit !== false && <button id={`memory-edit-${doc.id}`} type="button" disabled={deletePending || exiting} aria-label={`Edit ${humanizedTitle(doc.path)}`} aria-expanded={open} aria-controls={`memory-panel-${doc.id}`} onClick={onEdit} className="flex items-center cursor-pointer gap-1 rounded-lg px-2 py-1.5 text-sm font-medium text-stone-600 opacity-70 no-inset transition-[opacity,background-color,transform] duration-150 hover:bg-stone-100 hover:opacity-100 active:scale-[0.97] group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 disabled:cursor-not-allowed dark:text-stone-300 dark:hover:bg-gray-700"><Pencil size={14} aria-hidden="true" /></button>}
+            {/* Existing shared procedural docs are editable only by their session creator. */}
+            {doc.can_delete !== false && <button type="button" aria-label={`Delete ${humanizedTitle(doc.path)}`} disabled={deletePending || exiting} onClick={onDeleteAsk} className="rounded-lg p-1.5 text-stone-500 opacity-60 transition-[opacity,background-color,transform] duration-150 no-inset cursor-pointer hover:bg-rose-50 hover:text-rose-700 hover:opacity-100 active:scale-[0.97] group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 disabled:cursor-not-allowed dark:text-stone-400 dark:hover:bg-rose-950 dark:hover:text-rose-300"><Trash2 size={15} aria-hidden="true" /></button>}
           </div>}
         </div>
       </div>
+      {doc.can_edit === false && doc.can_delete === false && <details className="px-4 pb-3 text-sm text-stone-600 dark:text-stone-300">
+        <summary className="cursor-pointer text-xs font-medium text-stone-500 dark:text-stone-400">View shared instruction</summary>
+        <p className="mt-2 whitespace-pre-wrap leading-6">{doc.content}</p>
+      </details>}
       {deleteError && !open && <div className="px-3 pb-3" role="alert"><FieldError>{deleteError}</FieldError><button type="button" onClick={onRetryDelete} disabled={deletePending} className="mt-1 text-sm font-medium text-stone-600 underline disabled:opacity-50 dark:text-stone-300">Retry</button></div>}
       {saved && <p role="status" className="px-3 pb-2 text-sm font-medium text-emerald-700 dark:text-emerald-300">Saved</p>}
       <div
@@ -283,17 +295,17 @@ function MemoryList({ docs, editor, savedId, reducedMotion, confirmDeleteId, del
   }
   */
 
-  const groupNames = [...docs.map((doc) => doc.kind === "procedural" ? "Instructions" : groupForPath(doc.path))];
+  const groupNames = docs.map(groupForDoc);
   const groups = Array.from(new Set(groupNames)).sort((a, b) => groupOrder(a) - groupOrder(b) || a.localeCompare(b));
 
   function renderRows(rows: MemoryDoc[]) {
-    return <div>{rows.map((doc) => <MemoryDocRow key={doc.id} doc={doc} mode={doc.kind} editor={editor?.id === doc.id ? editor : null} pathCollision={Boolean(editor && editor.id === doc.id && docs.some((item) => item.id !== doc.id && item.path === slugFor(editor.draft.name)))} reducedMotion={reducedMotion} saved={savedId === doc.id} confirmDelete={confirmDeleteId === doc.id} deletePending={deletePendingId === doc.id} deleteError={deleteErrors[doc.id] ?? ""} exiting={exitingIds.includes(doc.id)} onEdit={() => onStart(doc)} onCancel={onCancel} onEscape={onEscape} onDraft={onDraft} onSave={onSave} onDeleteAsk={() => onDeleteAsk(doc)} onCancelDelete={onCancelDelete} onDelete={() => onDelete(doc)} onRetry={onRetry} onRetryDelete={() => onRetryDelete(doc)} onReload={onReload} />)}</div>;
+    return <div>{rows.map((doc) => <MemoryDocRow key={doc.id} doc={doc} mode={doc.kind} editor={editor?.id === doc.id ? editor : null} pathCollision={Boolean(editor && editor.id === doc.id && docs.some((item) => item.id !== doc.id && item.scope_type === doc.scope_type && item.scope_id === doc.scope_id && item.path === slugFor(editor.draft.name)))} reducedMotion={reducedMotion} saved={savedId === doc.id} confirmDelete={confirmDeleteId === doc.id} deletePending={deletePendingId === doc.id} deleteError={deleteErrors[doc.id] ?? ""} exiting={exitingIds.includes(doc.id)} onEdit={() => onStart(doc)} onCancel={onCancel} onEscape={onEscape} onDraft={onDraft} onSave={onSave} onDeleteAsk={() => onDeleteAsk(doc)} onCancelDelete={onCancelDelete} onDelete={() => onDelete(doc)} onRetry={onRetry} onRetryDelete={() => onRetryDelete(doc)} onReload={onReload} />)}</div>;
   }
 
   return <div className="space-y-6">
-    {docs.length === 0 ? <div className="rounded-2xl border border-stone-200 bg-gradient-to-br from-stone-50 to-white p-6 dark:border-stone-700 dark:from-stone-900 dark:to-stone-950"><div className="mb-3 flex size-10 items-center justify-center rounded-xl bg-white text-stone-600 shadow-sm dark:bg-stone-800 dark:text-stone-200"><Sparkles size={18} /></div><h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">Your memory is ready to grow</h3><p className="mt-1 max-w-lg text-sm leading-6 text-stone-500 dark:text-stone-400">As you share useful details in sessions, Talon can remember them here. Memories are only used when you’re the one speaking.</p></div> : null}
+    {docs.length === 0 ? <div className="rounded-2xl border border-stone-200 bg-gradient-to-br from-stone-50 to-white p-6 dark:border-stone-700 dark:from-stone-900 dark:to-stone-950"><div className="mb-3 flex size-10 items-center justify-center rounded-xl bg-white text-stone-600 shadow-sm dark:bg-stone-800 dark:text-stone-200"><Sparkles size={18} /></div><h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">Your memory is ready to grow</h3><p className="mt-1 max-w-lg text-sm leading-6 text-stone-500 dark:text-stone-400">As you share useful details in sessions, Talon can remember them here. Personal memories are used when you speak; shared memories are available to session members.</p></div> : null}
     {groups.map((group) => {
-      const rows = docs.filter((doc) => (doc.kind === "procedural" ? "Instructions" : groupForPath(doc.path)) === group);
+      const rows = docs.filter((doc) => groupForDoc(doc) === group);
       const Icon = group === "Instructions" ? BookOpen : Brain;
       return <section key={group}>
     <div className="mb-3 flex items-center justify-between gap-3">
@@ -334,6 +346,10 @@ function LoadingState() {
 export default function MemorySettings({ onDirtyChange }: { onDirtyChange?: (dirty: boolean) => void }) {
   const [semanticDocs, setSemanticDocs] = useState<MemoryDoc[]>([]);
   const [proceduralDocs, setProceduralDocs] = useState<MemoryDoc[]>([]);
+  const [sharedDocs, setSharedDocs] = useState<MemoryDoc[]>([]);
+  const [episodes, setEpisodes] = useState<MemoryEpisode[]>([]);
+  const [episodeDeleteError, setEpisodeDeleteError] = useState("");
+  const [deletingEpisodeId, setDeletingEpisodeId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -351,9 +367,13 @@ export default function MemorySettings({ onDirtyChange }: { onDirtyChange?: (dir
   const loadMemory = useCallback(async () => {
     setLoading(true); setError(null);
     try {
-      const [semantic, procedural] = await Promise.all([getMemoryDocs("semantic"), getMemoryProcedures()]);
+      const [semantic, procedural, shared, savedEpisodes] = await Promise.all([
+        getMemoryDocs("semantic"), getMemoryProcedures(), getSharedMemoryDocs(), getMemoryEpisodes(),
+      ]);
       setSemanticDocs(semantic.filter((doc) => doc.scope_type === "user"));
       setProceduralDocs(procedural.filter((doc) => doc.scope_type === "user"));
+      setSharedDocs(shared);
+      setEpisodes(savedEpisodes);
     } catch (loadError) { setError(loadError instanceof Error ? loadError.message : "Couldn't load memory."); }
     finally { setLoading(false); }
   }, []);
@@ -431,18 +451,28 @@ export default function MemorySettings({ onDirtyChange }: { onDirtyChange?: (dir
   const save = useCallback(async () => {
     if (!editor?.base) return;
     const current = editor;
+    const base = current.base!;
     setEditor({ ...current, busy: true, error: "", retryable: false });
     const action = async () => {
-      if (current.base?.kind === "semantic") {
-        const updated = await patchMemoryDoc(current.base.id, { content: current.draft.content, if_version: current.latestVersion ?? current.base.version });
-        setSemanticDocs((docs) => docs.map((doc) => doc.id === updated.id ? updated : doc));
+      if (base.kind === "semantic") {
+        const updated = await patchMemoryDoc(base.id, { content: current.draft.content, if_version: current.latestVersion ?? base.version });
+        const decorate = (doc: MemoryDoc) => ({ ...updated, session_title: doc.session_title, can_edit: doc.can_edit, can_delete: doc.can_delete });
+        if (base.scope_type === "session") setSharedDocs((docs) => docs.map((doc) => doc.id === updated.id ? decorate(doc) : doc));
+        else setSemanticDocs((docs) => docs.map((doc) => doc.id === updated.id ? updated : doc));
         setSavedId(updated.id);
         window.setTimeout(() => setSavedId((id) => id === updated.id ? null : id), 2200);
       } else {
         const newPath = slugFor(current.draft.name);
-        const updated = await putProcedure(newPath, { description: current.draft.description, content: current.draft.content, if_version: newPath === current.base?.path ? current.base.version : undefined });
-        if (newPath !== current.base?.path) await deleteMemoryDoc(current.base!.id);
-        setProceduralDocs((docs) => newPath === current.base?.path ? docs.map((doc) => doc.id === updated.id ? updated : doc) : [...docs.filter((doc) => doc.id !== current.base!.id), updated]);
+        const writeProcedure = base.scope_type === "session"
+          ? putSessionProcedure(base.scope_id, newPath, { description: current.draft.description, content: current.draft.content, if_version: newPath === base.path ? base.version : undefined })
+          : putProcedure(newPath, { description: current.draft.description, content: current.draft.content, if_version: newPath === base.path ? base.version : undefined });
+        const updated = await writeProcedure;
+        if (newPath !== base.path) await deleteMemoryDoc(base.id);
+        const updateProcedures = (docs: MemoryDoc[]) => newPath === base.path
+          ? docs.map((doc) => doc.id === updated.id ? { ...updated, session_title: doc.session_title, can_edit: doc.can_edit, can_delete: doc.can_delete } : doc)
+          : [...docs.filter((doc) => doc.id !== base.id), { ...updated, session_title: base.session_title, can_edit: base.can_edit, can_delete: base.can_delete }];
+        if (base.scope_type === "session") setSharedDocs(updateProcedures);
+        else setProceduralDocs(updateProcedures);
         setSavedId(updated.id);
         window.setTimeout(() => setSavedId((id) => id === updated.id ? null : id), 2200);
       }
@@ -467,6 +497,7 @@ export default function MemorySettings({ onDirtyChange }: { onDirtyChange?: (dir
       const finishDelete = () => {
         setSemanticDocs((docs) => docs.filter((item) => item.id !== doc.id));
         setProceduralDocs((docs) => docs.filter((item) => item.id !== doc.id));
+        setSharedDocs((docs) => docs.filter((item) => item.id !== doc.id));
         setExitingIds((current) => current.filter((id) => id !== doc.id));
         setDeletePendingId(null);
         setEditor((current) => current?.id === doc.id ? null : current);
@@ -494,12 +525,13 @@ export default function MemorySettings({ onDirtyChange }: { onDirtyChange?: (dir
     const version = editor?.latestVersion;
     if (!id || !version) return;
     try {
-      const [semantic, procedural] = await Promise.all([getMemoryDocs("semantic"), getMemoryProcedures()]);
+      const [semantic, procedural, shared] = await Promise.all([getMemoryDocs("semantic"), getMemoryProcedures(), getSharedMemoryDocs()]);
       const visibleSemantic = semantic.filter((doc) => doc.scope_type === "user");
       const visibleProcedural = procedural.filter((doc) => doc.scope_type === "user");
       setSemanticDocs(visibleSemantic);
       setProceduralDocs(visibleProcedural);
-      const latest = [...visibleSemantic, ...visibleProcedural].find((doc) => doc.id === id);
+      setSharedDocs(shared);
+      const latest = [...visibleSemantic, ...visibleProcedural, ...shared].find((doc) => doc.id === id);
       setEditor((current) => current ? { ...current, base: latest ?? current.base, latestVersion: latest?.version ?? version, conflict: true, error: "", retryable: false } : current);
     } catch (err) {
       retryRef.current = () => reloadConflict();
@@ -524,10 +556,25 @@ export default function MemorySettings({ onDirtyChange }: { onDirtyChange?: (dir
     void retryRef.current();
   }
 
+  async function removeEpisode(episode: MemoryEpisode) {
+    if (!window.confirm(`Delete this saved summary from “${episode.session_title}”?`)) return;
+    setDeletingEpisodeId(episode.id);
+    setEpisodeDeleteError("");
+    try {
+      await deleteMemoryEpisode(episode.id);
+      setEpisodes((current) => current.filter((item) => item.id !== episode.id));
+    } catch (err) {
+      setEpisodeDeleteError(err instanceof Error ? err.message : "Couldn't delete this memory.");
+    } finally {
+      setDeletingEpisodeId(null);
+    }
+  }
+
   return <div className="space-y-7">
-    <div className="rounded-2xl border border-stone-200 bg-gradient-to-br from-stone-50 via-white to-white p-5 sm:p-6 dark:border-stone-700 dark:from-stone-900 dark:via-stone-950 dark:to-stone-950"><div className="flex items-start gap-4"><div className="hidden size-11 shrink-0 items-center justify-center rounded-2xl bg-stone-900 text-white sm:flex dark:bg-stone-100 dark:text-stone-900"><Brain size={21} /></div><div className="min-w-0"><div className="flex items-center gap-2"><h3 className="text-base font-semibold tracking-tight text-stone-900 dark:text-stone-100">A little context, just for you</h3><Sparkles size={15} className="text-amber-500" aria-hidden="true" /></div><p className="mt-1 max-w-2xl text-sm leading-6 text-stone-500 dark:text-stone-400">Review and edit what Talon remembers from your sessions. Your memories are only used when you’re the one speaking.</p></div></div><div className="mt-5 flex flex-wrap gap-2"><span className="rounded-full border border-stone-200 bg-white/80 px-3 py-1.5 text-xs font-medium text-stone-600 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300">{semanticDocs.length} {semanticDocs.length === 1 ? "fact" : "facts"}</span><span className="rounded-full border border-stone-200 bg-white/80 px-3 py-1.5 text-xs font-medium text-stone-600 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300">{proceduralDocs.length} {proceduralDocs.length === 1 ? "instruction" : "instructions"}</span></div></div>
-    {loading ? <LoadingState /> : error ? <div role="alert" className="rounded-xl border border-stone-200 bg-stone-50 p-5 dark:border-stone-700 dark:bg-stone-900"><p className="text-sm text-stone-600 dark:text-stone-300">{error}</p><button onClick={() => void loadMemory()} className="mt-3 rounded-lg px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-200 dark:text-stone-200 dark:hover:bg-stone-800">Retry</button></div> : <MemoryList
-      docs={[...semanticDocs, ...proceduralDocs]}
+    <div className="rounded-2xl border border-stone-200 bg-gradient-to-br from-stone-50 via-white to-white p-5 sm:p-6 dark:border-stone-700 dark:from-stone-900 dark:via-stone-950 dark:to-stone-950"><div className="flex items-start gap-4"><div className="hidden size-11 shrink-0 items-center justify-center rounded-2xl bg-stone-900 text-white sm:flex dark:bg-stone-100 dark:text-stone-900"><Brain size={21} /></div><div className="min-w-0"><div className="flex items-center gap-2"><h3 className="text-base font-semibold tracking-tight text-stone-900 dark:text-stone-100">Memory</h3><Sparkles size={15} className="text-amber-500" aria-hidden="true" /></div><p className="mt-1 max-w-2xl text-sm leading-6 text-stone-500 dark:text-stone-400">Review personal details and shared session memories. Personal memories are used when you speak; shared memories are available to session members.</p></div></div><div className="mt-5 flex flex-wrap gap-2"><span className="rounded-full border border-stone-200 bg-white/80 px-3 py-1.5 text-xs font-medium text-stone-600 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300">{semanticDocs.length} {semanticDocs.length === 1 ? "personal fact" : "personal facts"}</span><span className="rounded-full border border-stone-200 bg-white/80 px-3 py-1.5 text-xs font-medium text-stone-600 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300">{proceduralDocs.length} {proceduralDocs.length === 1 ? "personal instruction" : "personal instructions"}</span><span className="rounded-full border border-stone-200 bg-white/80 px-3 py-1.5 text-xs font-medium text-stone-600 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300">{episodes.length} {episodes.length === 1 ? "session summary" : "session summaries"}</span></div></div>
+    {loading ? <LoadingState /> : error ? <div role="alert" className="rounded-xl border border-stone-200 bg-stone-50 p-5 dark:border-stone-700 dark:bg-stone-900"><p className="text-sm text-stone-600 dark:text-stone-300">{error}</p><button onClick={() => void loadMemory()} className="mt-3 rounded-lg px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-200 dark:text-stone-200 dark:hover:bg-stone-800">Retry</button></div> : <>
+      <MemoryList
+      docs={[...semanticDocs, ...proceduralDocs, ...sharedDocs]}
       editor={editor}
       savedId={savedId}
       reducedMotion={reducedMotion}
@@ -546,7 +593,26 @@ export default function MemorySettings({ onDirtyChange }: { onDirtyChange?: (dir
       onRetry={retryRequest}
       onRetryDelete={(doc) => void deleteDocument(doc)}
       onReload={() => void reloadConflict()}
-    />}
+      />
+      <section className="space-y-3">
+        <div>
+          <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">Earlier session summaries</h3>
+          <p className="mt-1 text-xs leading-5 text-stone-500 dark:text-stone-400">These summaries are shared with members of their session. You can remove a summary from future memory.</p>
+        </div>
+        {episodeDeleteError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{episodeDeleteError}</p>}
+        {episodes.length === 0 ? <p className="rounded-xl border border-stone-200 bg-white p-4 text-sm text-stone-500 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-400">No earlier session summaries yet.</p> : <div className="divide-y divide-stone-100 overflow-hidden rounded-2xl border border-stone-200 bg-white dark:divide-stone-800 dark:border-stone-700 dark:bg-stone-900">
+          {episodes.map((episode) => <article key={episode.id} className="flex items-start gap-4 p-4">
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-medium text-stone-500 dark:text-stone-400">{episode.session_title} · {new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(episode.last_message_at))}</p>
+              <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-stone-700 dark:text-stone-200">{episode.summary}</p>
+            </div>
+            <button type="button" disabled={deletingEpisodeId === episode.id} onClick={() => void removeEpisode(episode)} aria-label={`Delete summary from ${episode.session_title}`} className="shrink-0 rounded-lg p-2 text-stone-500 transition-colors hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50 dark:text-stone-400 dark:hover:bg-rose-950 dark:hover:text-rose-300">
+              {deletingEpisodeId === episode.id ? <span aria-label="Deleting" className="inline-block size-4 animate-spin rounded-full border-2 border-current border-r-transparent align-middle" /> : <Trash2 size={16} aria-hidden="true" />}
+            </button>
+          </article>)}
+        </div>}
+      </section>
+    </>}
     {/* Disabled for now; re-enable when instruction creation returns.
     onCreate={() => { if (!editor && proceduralDocs.length < 5) setCreating(true); }}
     onCreateCancel={cancel}

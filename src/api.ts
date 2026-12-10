@@ -187,6 +187,19 @@ export type MemoryDoc = {
   content: string;
   version: number;
   updated_at: string;
+  session_title?: string;
+  can_edit?: boolean;
+  can_delete?: boolean;
+};
+
+export type MemoryEpisode = {
+  id: string;
+  session_id: string;
+  session_title: string;
+  summary: string;
+  first_message_at: string;
+  last_message_at: string;
+  message_count: number;
 };
 
 export class ConflictError extends Error {
@@ -256,6 +269,37 @@ export async function patchMemoryDoc(id: string, payload: SemanticMemoryEdit): P
 export async function deleteMemoryDoc(id: string): Promise<void> {
   const res = await apiFetch(`/memory/docs/${encodeURIComponent(id)}`, { method: "DELETE" });
   if (res.status === 404) return;
+  if (!res.ok) throw await memoryResponseError(res);
+}
+
+export async function putSessionProcedure(
+  sessionId: string,
+  path: string,
+  payload: ProcedureWrite,
+): Promise<MemoryDoc> {
+  const res = await apiFetch(`/sessions/${encodeURIComponent(sessionId)}/procedures/${path.split("/").map(encodeURIComponent).join("/")}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw await memoryResponseError(res);
+  return res.json();
+}
+
+export async function getSharedMemoryDocs(): Promise<MemoryDoc[]> {
+  const res = await apiFetch("/memory/shared-docs");
+  if (!res.ok) throw await memoryResponseError(res);
+  return res.json();
+}
+
+export async function getMemoryEpisodes(): Promise<MemoryEpisode[]> {
+  const res = await apiFetch("/memory/episodes");
+  if (!res.ok) throw await memoryResponseError(res);
+  return res.json();
+}
+
+export async function deleteMemoryEpisode(id: string): Promise<void> {
+  const res = await apiFetch(`/memory/episodes/${encodeURIComponent(id)}`, { method: "DELETE" });
   if (!res.ok) throw await memoryResponseError(res);
 }
 
