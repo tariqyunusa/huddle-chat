@@ -548,6 +548,13 @@ export default function ChatView({
               <Avatar key={p.user_id} name={p.display_name} />
             ))}
           </div>
+          
+          <button
+            onClick={() => setInviteModalOpen(true)}
+            className="no-inset outline-none border-none cursor-pointer"
+          >
+            <Plus size={16} />
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -561,12 +568,6 @@ export default function ChatView({
             className={`flex size-9 cursor-pointer items-center justify-center rounded-lg transition-colors ${toolsSidebarOpen ? "bg-stone-200 text-stone-800 dark:bg-stone-800 dark:text-stone-100" : "text-stone-500 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-stone-800"}`}
           >
             <PanelRight size={18} />
-          </button>
-          <button
-            onClick={() => setInviteModalOpen(true)}
-            className="no-inset outline-none border-none cursor-pointer"
-          >
-            <Plus size={16} />
           </button>
         </div>
       </header>
