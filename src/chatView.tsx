@@ -85,6 +85,99 @@ const MAX_DOC_CHARS = 20_000;
 const MAX_PDF_BYTES = 10 * 1024 * 1024;
 const MAX_ATTACHMENTS = 3;
 
+const CONNECTOR_SUGGESTIONS = [
+  { id: "github", name: "GitHub", terms: ["github", "repo", "repository", "pull request", "prs", "pr", "github issue", "commit"], logo: "/logos/GitHub_light.svg", darkLogo: "/logos/GitHub_dark.svg", detail: "Choose a repository to add it to this chat", action: "Choose repo", available: true },
+  { id: "slack", name: "Slack", terms: ["slack", "channel", "workspace message"], logo: "/logos/slack.svg", detail: "Bring team conversations into this chat", action: "Coming soon", available: false },
+  { id: "gmail", name: "Gmail", terms: ["gmail", "email", "inbox", "mail"], logo: "/logos/gmail.svg", detail: "Find and discuss email in this chat", action: "Coming soon", available: false },
+  { id: "google-drive", name: "Google Drive", terms: ["google drive", "drive", "google docs", "docs", "sheets", "spreadsheet"], detail: "Find and discuss your files", action: "Coming soon", available: false },
+  { id: "notion", name: "Notion", terms: ["notion", "wiki", "knowledge base"], detail: "Connect your team notes and docs", action: "Coming soon", available: false },
+  { id: "linear", name: "Linear", terms: ["linear", "roadmap", "linear issue"], detail: "Bring projects and roadmaps into this chat", action: "Coming soon", available: false },
+  { id: "jira", name: "Jira", terms: ["jira", "jira issue", "sprint", "ticket"], detail: "Explore project work alongside your team", action: "Coming soon", available: false },
+  { id: "confluence", name: "Atlassian Confluence", terms: ["confluence", "atlassian"], detail: "Find and discuss team documentation", action: "Coming soon", available: false },
+];
+
+function decorateComposerMention(root: HTMLElement, participants: Participant[]): string | null {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let node: Node | null;
+  let editableTail: Text | null = null;
+  while ((node = walker.nextNode())) {
+    if (!node.parentElement?.closest("[data-composer-token]")) editableTail = node as Text;
+  }
+  if (!editableTail) return null;
+
+  const value = editableTail.data;
+  const trimmed = value.trimEnd();
+  const candidates = [
+    ...CONNECTOR_SUGGESTIONS.flatMap((connector) => connector.terms.map((term) => ({
+      kind: "connector" as const,
+      id: connector.id,
+      name: connector.name,
+      term,
+      logo: connector.logo,
+      darkLogo: connector.darkLogo,
+    }))),
+    ...participants.filter((person) => person.display_name.trim()).map((person) => ({
+      kind: "participant" as const,
+      id: person.user_id,
+      name: person.display_name.trim(),
+      term: `@${person.display_name.trim()}`,
+    })),
+  ];
+  const match = candidates
+    .map((candidate) => {
+      const index = trimmed.length - candidate.term.length;
+      if (index < 0 || trimmed.slice(index).toLocaleLowerCase() !== candidate.term.toLocaleLowerCase()) return null;
+      const previous = trimmed[index - 1];
+      if (previous && /[\p{L}\p{N}_]/u.test(previous)) return null;
+      return { ...candidate, index, text: trimmed.slice(index) };
+    })
+    .filter((candidate) => candidate !== null)
+    .sort((a, b) => b!.index - a!.index || b!.text.length - a!.text.length)[0];
+  if (!match) return null;
+
+  const before = value.slice(0, match.index);
+  const after = value.slice(match.index + match.text.length);
+  const chip = document.createElement("span");
+  chip.contentEditable = "false";
+  chip.dataset.composerToken = match.kind;
+  chip.className = match.kind === "participant"
+    ? `connector-mention participant-mention ${colorForAuthor(match.name).bg}`
+    : "connector-mention";
+  if (match.kind === "connector" && match.logo) {
+    const logo = document.createElement("img");
+    logo.src = match.logo;
+    logo.alt = "";
+    logo.className = "connector-mention-logo connector-logo-light";
+    chip.append(logo);
+  }
+  if (match.kind === "connector" && match.darkLogo) {
+    const logo = document.createElement("img");
+    logo.src = match.darkLogo;
+    logo.alt = "";
+    logo.className = "connector-mention-logo connector-logo-dark";
+    chip.append(logo);
+  }
+  const label = document.createElement("span");
+  label.textContent = match.name;
+  chip.append(label);
+
+  const fragment = document.createDocumentFragment();
+  if (before) fragment.append(document.createTextNode(before));
+  fragment.append(chip);
+  const afterNode = document.createTextNode(after);
+  if (after) fragment.append(afterNode);
+  editableTail.parentNode?.replaceChild(fragment, editableTail);
+
+  const range = document.createRange();
+  if (after) range.setStart(afterNode, 0);
+  else range.setStartAfter(chip);
+  range.collapse(true);
+  const selection = window.getSelection();
+  selection?.removeAllRanges();
+  selection?.addRange(range);
+  return root.textContent;
+}
+
 async function readPdf(file: File): Promise<{ text: string; thumb?: string }> {
   const pdfjs = await import("pdfjs-dist");
   pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
@@ -184,6 +277,7 @@ export default function ChatView({
 }: ChatViewProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
+  const [dismissedConnectorSuggestion, setDismissedConnectorSuggestion] = useState(false);
   const [repoPanelOpen, setRepoPanelOpen] = useState(false);
   const [toolsSidebarOpen, setToolsSidebarOpen] = useState(false);
   const [hasAttachedRepo, setHasAttachedRepo] = useState(false);
@@ -202,6 +296,7 @@ export default function ChatView({
   const [memorySaving, setMemorySaving] = useState(false);
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
+  const composerInputRef = useRef<HTMLDivElement>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const wsCallbacksRef = useRef({ onTitleUpdate, onUsageUpdate });
   const attachMenuRef = useRef<HTMLDivElement>(null);
@@ -211,6 +306,9 @@ export default function ChatView({
   const bottomRef = useRef<HTMLDivElement>(null);
   const nearBottomRef = useRef(true);
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
+  const suggestedConnector = CONNECTOR_SUGGESTIONS.find((connector) =>
+    connector.terms.some((term) => new RegExp(`\\b${term}\\b`, "i").test(input)),
+  );
   const MIN_STATUS_MS = 800;
   const statusShownAt = useRef(0);
   const statusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -535,6 +633,7 @@ export default function ChatView({
     }
     if (trimmed) wsRef.current.send(JSON.stringify({ content: trimmed }));
     setInput("");
+    if (composerInputRef.current) composerInputRef.current.replaceChildren();
     updateAttachments(() => []);
   }
 
@@ -634,6 +733,19 @@ export default function ChatView({
       <div className="chat-input-area px-6 py-4">
         <div className="chat-fog-input" aria-hidden="true" />
         <div className="relative z-10 max-w-2xl mx-auto">
+          {suggestedConnector && !dismissedConnectorSuggestion && !(suggestedConnector.id === "github" && repoPanelOpen) && (
+            <div className="connector-suggestion" role="region" aria-label={`Suggested connector: ${suggestedConnector.name}`}>
+              <div className="flex min-w-0 items-center gap-3">
+                {suggestedConnector.logo ? <span className="connector-logo-wrap flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-stone-100 p-2 dark:bg-stone-800"><img src={suggestedConnector.logo} alt="" className="connector-logo-light h-full w-full object-contain" />{suggestedConnector.darkLogo && <img src={suggestedConnector.darkLogo} alt="" className="connector-logo-dark h-full w-full object-contain" />}</span> : <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-300"><GitCompareArrows size={17} /></div>}
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium">{suggestedConnector.name}</p>
+                  <p className="text-xs text-stone-500 dark:text-stone-400">{suggestedConnector.detail}</p>
+                </div>
+                <button type="button" disabled={!suggestedConnector.available} className="connector-suggestion-action" onClick={() => suggestedConnector.id === "github" && setRepoPanelOpen(true)}>{suggestedConnector.action}</button>
+                <button type="button" aria-label={`Dismiss ${suggestedConnector.name} suggestion`} className="no-inset rounded-md p-1 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200" onClick={() => setDismissedConnectorSuggestion(true)}><X size={15} /></button>
+              </div>
+            </div>
+          )}
           <div
             ref={attachMenuRef}
             className="chat-composer relative rounded-2xl px-1 py-0.5 transition-colors"
@@ -771,12 +883,28 @@ export default function ChatView({
                 onChange={(event) => void addFiles(event.target.files)}
               />
 
-              <input
-                className="min-w-0 flex-1 border-none bg-transparent px-2 py-2 text-base text-stone-800 outline-none placeholder:text-stone-400"
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && sendMessage()}
-                placeholder="Write a message…"
+              <div
+                ref={composerInputRef}
+                role="textbox"
+                aria-label="Write a message"
+                aria-multiline="false"
+                contentEditable
+                suppressContentEditableWarning
+                data-placeholder="Write a message…"
+                className="composer-textbox min-w-0 flex-1 px-2 py-2 text-base text-stone-800 outline-none dark:text-stone-100"
+                onInput={(event) => {
+                  const root = event.currentTarget;
+                  const value = root.textContent ?? "";
+                  const decorated = decorateComposerMention(root, participants);
+                  setInput(decorated ?? value);
+                  setDismissedConnectorSuggestion(false);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                    event.preventDefault();
+                    sendMessage();
+                  }
+                }}
               />
 
               <button
