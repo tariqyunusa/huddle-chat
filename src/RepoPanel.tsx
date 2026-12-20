@@ -18,6 +18,7 @@ export default function RepoPanel({ sessionId, onClose }: { sessionId: string; o
   const [repos, setRepos] = useState<SessionRepo[] | null>(null);
   const [granted, setGranted] = useState<GithubRepo[]>([]);
   const [connected, setConnected] = useState(true);
+  const [githubLoading, setGithubLoading] = useState(true);
   const [attaching, setAttaching] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<GithubRepo | null>(null);
   const ticks = useRef(0);
@@ -32,6 +33,7 @@ export default function RepoPanel({ sessionId, onClose }: { sessionId: string; o
 
   useEffect(() => {
     let cancelled = false;
+    setGithubLoading(true);
     (async () => {
       try {
         const list = await getSessionRepos(sessionId);
@@ -45,9 +47,9 @@ export default function RepoPanel({ sessionId, onClose }: { sessionId: string; o
       try {
         const g = await getGithubRepos();
         const i = await getGithubInstallations();
-        if (!cancelled) { setGranted(g); setConnected(i.length > 0); }
+        if (!cancelled) { setGranted(g); setConnected(i.length > 0); setGithubLoading(false); }
       } catch {
-     
+        if (!cancelled) setGithubLoading(false);
       }
     })();
     return () => { cancelled = true; };
@@ -131,7 +133,17 @@ export default function RepoPanel({ sessionId, onClose }: { sessionId: string; o
           <section className="space-y-2">
             {/* <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-400">Attached</h3> */}
             {repos === null ? (
-              <p className="text-sm text-stone-500">Loading…</p>
+              <ul className="divide-y divide-stone-100 rounded-xl dark:divide-stone-800" aria-label="Loading attached repositories" aria-busy="true">
+                {[0, 1, 2].map((row) => (
+                  <li key={row} className="flex items-center justify-between gap-3 px-4 py-3" aria-hidden="true">
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <div className="repo-skeleton h-3.5 w-36 rounded" />
+                      <div className="repo-skeleton h-3 w-24 rounded" />
+                    </div>
+                    <div className="repo-skeleton h-8 w-8 rounded-lg" />
+                  </li>
+                ))}
+              </ul>
             ) : repos.length === 0 ? (
               <p className="text-sm text-stone-500 dark:text-stone-400">
                 No repo attached yet. Attach one so Talon can read and search your code.
@@ -161,7 +173,19 @@ export default function RepoPanel({ sessionId, onClose }: { sessionId: string; o
 
           <section className="space-y-2">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-400">Attach a repo</h3>
-            {!connected ? (
+            {githubLoading ? (
+              <ul className="divide-y divide-stone-100 rounded-xl dark:divide-stone-800" aria-label="Loading GitHub repositories" aria-busy="true">
+                {[0, 1, 2, 3].map((row) => (
+                  <li key={row} className="flex items-center justify-between gap-3 px-4 py-2.5" aria-hidden="true">
+                    <span className="flex min-w-0 flex-1 items-center gap-2">
+                      <span className="repo-skeleton h-3.5 w-3.5 shrink-0 rounded-full" />
+                      <span className={`repo-skeleton h-3.5 rounded ${row % 2 ? "w-40" : "w-52"}`} />
+                    </span>
+                    <span className="repo-skeleton h-7 w-14 rounded-lg" />
+                  </li>
+                ))}
+              </ul>
+            ) : !connected ? (
               <p className="text-sm text-stone-500 dark:text-stone-400">
                 Connect GitHub first: Settings → Connectors.
               </p>
