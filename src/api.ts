@@ -29,6 +29,7 @@ export type Patch = {
   status: "pending" | "accepted" | "applied" | "rejected" | "stale" | "superseded";
   version?: number;
   supersedes_id?: string | null;
+  plan_id?: string | null;
   proposed_by: string;
   requested_by?: string | null;
   requested_by_name?: string | null;
@@ -58,6 +59,27 @@ export type PatchComment = {
   body: string; author_name: string; created_at: string;
 };
 
+export type PatchPlan = {
+  id: string; files: string[]; lines: string[]; status: "pending" | "generating" | "approved" | "objected";
+  objection: string | null; revision_patch_id: string | null; created_at: string; generation_started_at?: string | null;
+};
+
+export async function getPatchPlans(sessionId: string): Promise<PatchPlan[]> {
+  const res = await apiFetch(`/sessions/${encodeURIComponent(sessionId)}/patch-plans`);
+  if (!res.ok) throw await patchRequestError(res);
+  return res.json();
+}
+
+export async function decidePatchPlan(sessionId: string, planId: string, objection?: string): Promise<PatchPlan> {
+  const action = objection === undefined ? "approve" : "object";
+  const res = await apiFetch(`/sessions/${encodeURIComponent(sessionId)}/patch-plans/${encodeURIComponent(planId)}/${action}`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    ...(objection === undefined ? {} : { body: JSON.stringify({ reason: objection }) }),
+  });
+  if (!res.ok) throw await patchRequestError(res);
+  return res.json();
+}
+
 export async function getPatchComments(sessionId: string, patchId: string): Promise<PatchComment[]> {
   const res = await apiFetch(`/sessions/${encodeURIComponent(sessionId)}/patches/${encodeURIComponent(patchId)}/comments`);
   if (!res.ok) throw await patchRequestError(res);
@@ -72,7 +94,7 @@ export async function addPatchComment(sessionId: string, patchId: string, commen
   return res.json();
 }
 
-export async function revisePatch(sessionId: string, patchId: string, instruction: string): Promise<Patch> {
+export async function revisePatch(sessionId: string, patchId: string, instruction: string): Promise<PatchPlan> {
   const res = await apiFetch(`/sessions/${encodeURIComponent(sessionId)}/patches/${encodeURIComponent(patchId)}/revise`, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ instruction }),
   });

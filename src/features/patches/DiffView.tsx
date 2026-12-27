@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { FileCode, LoaderCircle } from "lucide-react";
-import { addPatchComment, getPatchComments, revisePatch, PatchStaleError, type Patch, type PatchComment } from "../../api";
+import { addPatchComment, getPatchComments, revisePatch, PatchStaleError, type Patch, type PatchComment, type PatchPlan } from "../../api";
 import { PatchStatus } from "./PatchList";
 
 type DiffRow =
@@ -73,9 +73,9 @@ function lineCounts(diff: string) {
 }
 
 type DiffViewProps = { sessionId: string; commentRevision: number; patch: Patch; isHost: boolean; onOpenFile: () => void;
-  onRevised: (patch: Patch) => Promise<void>; onDecision: (patchId: string, decision: "accept" | "reject") => Promise<void> };
+  onPlanCreated: (plan: PatchPlan) => Promise<void>; onDecision: (patchId: string, decision: "accept" | "reject") => Promise<void> };
 
-export default function DiffView({ sessionId, commentRevision, patch, isHost, onOpenFile, onRevised, onDecision }: DiffViewProps) {
+export default function DiffView({ sessionId, commentRevision, patch, isHost, onOpenFile, onPlanCreated, onDecision }: DiffViewProps) {
   const [inFlight, setInFlight] = useState<"accept" | "reject" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [comments, setComments] = useState<PatchComment[]>([]);
@@ -114,8 +114,9 @@ export default function DiffView({ sessionId, commentRevision, patch, isHost, on
     if (revising) return;
     setRevising(true); setCommentError(null);
     try {
-      const revised = await revisePatch(sessionId, patch.id, instruction);
-      await onRevised(revised);
+      const plan = await revisePatch(sessionId, patch.id, instruction);
+      await onPlanCreated(plan);
+      setRevisionOpen(false);
     } catch (cause) {
       setCommentError(cause instanceof Error ? cause.message : "Couldn't request a revision.");
     } finally { setRevising(false); }
@@ -178,7 +179,7 @@ export default function DiffView({ sessionId, commentRevision, patch, isHost, on
         <label className="block text-xs text-stone-600 dark:text-stone-300">Revision instructions (optional)
           <textarea value={instruction} onChange={(event) => setInstruction(event.target.value)} maxLength={2000} className="mt-1 block w-full rounded-lg border border-stone-300 bg-transparent p-2 text-sm dark:border-stone-700" />
         </label>
-        <button disabled={revising} type="submit" className="rounded-lg bg-stone-900 px-3 py-1.5 text-xs text-white disabled:opacity-50 dark:bg-stone-100 dark:text-stone-900">{revising ? "Revising…" : "Create revision"}</button>
+        <button disabled={revising} type="submit" className="rounded-lg bg-stone-900 px-3 py-1.5 text-xs text-white disabled:opacity-50 dark:bg-stone-100 dark:text-stone-900">{revising ? "Planning…" : "Request revision plan"}</button>
       </form>}
       {commentError && <p role="alert" className="px-4 py-2 text-xs text-rose-700 dark:text-rose-300">{commentError}</p>}
       {visibleError && <p role="alert" className="border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">{visibleError}</p>}
