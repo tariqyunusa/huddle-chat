@@ -31,6 +31,7 @@ export type Patch = {
   created_at: string;
   decided_at: string | null;
   diff: string;
+  new_content?: string;
   branch: string | null;
   commit_sha: string | null;
   pr_number: number | null;
@@ -62,12 +63,23 @@ export async function getPatches(sessionId: string): Promise<Patch[]> {
 }
 
 export async function acceptPatch(sessionId: string, patchId: string): Promise<Patch> {
-  const res = await apiFetch(
-    `/sessions/${encodeURIComponent(sessionId)}/patches/${encodeURIComponent(patchId)}/accept`,
-    { method: "POST" },
-  );
-  if (!res.ok) throw await patchRequestError(res);
-  return res.json();
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 90000);
+  try {
+    const res = await apiFetch(
+      `/sessions/${encodeURIComponent(sessionId)}/patches/${encodeURIComponent(patchId)}/accept`,
+      { method: "POST", signal: controller.signal },
+    );
+    if (!res.ok) throw await patchRequestError(res);
+    return await res.json();
+  } catch (cause) {
+    if (controller.signal.aborted) {
+      throw new Error("The request timed out. Refresh the patch status and check GitHub before retrying.");
+    }
+    throw cause;
+  } finally {
+    window.clearTimeout(timeout);
+  }
 }
 
 export async function rejectPatch(sessionId: string, patchId: string): Promise<Patch> {

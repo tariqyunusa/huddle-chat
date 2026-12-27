@@ -647,13 +647,6 @@ export default function ChatView({
               <Avatar key={p.user_id} name={p.display_name} />
             ))}
           </div>
-          
-          <button
-            onClick={() => setInviteModalOpen(true)}
-            className="no-inset outline-none border-none cursor-pointer"
-          >
-            <Plus size={16} />
-          </button>
           <button
             type="button"
             onClick={() => {
@@ -965,6 +958,7 @@ export default function ChatView({
       )}
       {patchPaneOpen && (
         <PatchPane
+          onRetry={() => void refreshPatches().catch(() => undefined)}
           patches={patches}
           loading={patchesLoading}
           loadError={patchesError}
