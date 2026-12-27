@@ -107,7 +107,7 @@ export default function ChatToolsSidebar({
     <aside
       id="chat-tools-sidebar"
       aria-label="Tools and recommendations"
-      className="fixed inset-y-0 right-0 z-40 flex w-[min(88vw,360px)] min-h-0 flex-col border-l border-stone-200 bg-white shadow-2xl dark:border-stone-800 dark:bg-stone-950 md:relative md:z-auto md:w-80 md:shrink-0 md:shadow-none"
+      className="fixed inset-0 z-50 flex min-h-0 flex-col border-l border-stone-200 bg-white shadow-2xl dark:border-stone-800 dark:bg-stone-950 md:relative md:inset-auto md:z-auto md:h-full md:w-[45%] md:max-w-[680px] md:shrink-0 md:shadow-none"
     >
       <div className="flex h-14 shrink-0 items-center justify-between border-b border-stone-200 px-4 dark:border-stone-800">
         <div>
@@ -164,7 +164,7 @@ export default function ChatToolsSidebar({
               No tools match “{query}”.
             </p>
           ) : (
-            <div className="space-y-1">
+            <div className="grid grid-cols-2 gap-2">
               {filteredTools.map((tool) => {
                 const Icon = tool.icon;
                 return (
@@ -173,13 +173,13 @@ export default function ChatToolsSidebar({
                     type="button"
                     disabled={tool.disabled}
                     onClick={tool.action}
-                    className="flex w-full items-start gap-3 rounded-xl p-3 text-left transition-colors hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-stone-900"
+                    className="flex min-w-0 flex-col items-start gap-2 rounded-xl border border-stone-200 p-3 text-left transition-colors hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-stone-800 dark:hover:bg-stone-900"
                   >
                     <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-600 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300">
                       <Icon size={16} aria-hidden="true" />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="flex items-center justify-between gap-2 text-sm font-medium text-stone-800 dark:text-stone-100">
+                      <span className="flex flex-wrap items-center gap-2 text-sm font-medium text-stone-800 dark:text-stone-100">
                         {tool.title}
                         {tool.badge && <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-semibold text-white">{tool.badge}</span>}
                       </span>

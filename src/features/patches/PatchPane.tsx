@@ -1,17 +1,18 @@
 import { useEffect, useState } from "react";
-import { FileDiff, X } from "lucide-react";
+import { FileCode, FileDiff, X } from "lucide-react";
 import type { Patch } from "../../api";
 import DiffView from "./DiffView";
 import PatchList from "./PatchList";
 
 type PatchTab = { type: "diff"; patchId: string };
-type FileTab = { type: "file"; path: string };
+type FileTab = { type: "file"; patchId: string };
 type PaneTab = PatchTab | FileTab;
 
 type PatchPaneProps = {
   patches: Patch[];
   loading: boolean;
   loadError: string | null;
+  onRetry: () => void;
   isHost: boolean;
   requestedPatch: { id: string; requestId: number } | null;
   onRequestedPatchConsumed: () => void;
@@ -24,7 +25,11 @@ function basename(path: string) {
   return path.split("/").filter(Boolean).at(-1) ?? path;
 }
 
-export default function PatchPane({ patches, loading, loadError, isHost, requestedPatch,
+function sameTab(a: PaneTab, b: PaneTab) {
+  return a.type === b.type && a.patchId === b.patchId;
+}
+
+export default function PatchPane({ patches, loading, loadError, onRetry, isHost, requestedPatch,
   onRequestedPatchConsumed, onDecision, onClose, onUserFocus }: PatchPaneProps) {
   const [tabs, setTabs] = useState<PaneTab[]>([]);
   const [active, setActive] = useState<PaneTab | null>(null);
@@ -38,8 +43,8 @@ export default function PatchPane({ patches, loading, loadError, isHost, request
     onRequestedPatchConsumed();
   }, [requestedPatch, onRequestedPatchConsumed]);
 
-  const activePatch = active?.type === "diff" ? patches.find((patch) => patch.id === active.patchId) : undefined;
-  const activePatchId = active?.type === "diff" ? active.patchId : null;
+  const activePatch = active ? patches.find((patch) => patch.id === active.patchId) : undefined;
+  const activePatchId = active?.patchId ?? null;
 
   function openPatch(patch: Patch) {
     const tab: PatchTab = { type: "diff", patchId: patch.id };
@@ -50,14 +55,16 @@ export default function PatchPane({ patches, loading, loadError, isHost, request
   }
 
   function closeTab(tabToClose: PaneTab) {
-    setTabs((current) => current.filter((tab) => !(tab.type === tabToClose.type &&
-      (tab.type === "diff" ? tabToClose.type === "diff" && tab.patchId === tabToClose.patchId
-        : tabToClose.type === "file" && tab.path === tabToClose.path))));
-    if (active?.type === tabToClose.type &&
-      (active.type === "diff" ? tabToClose.type === "diff" && active.patchId === tabToClose.patchId
-        : tabToClose.type === "file" && active.path === tabToClose.path)) {
-      setActive(null);
-    }
+    const remaining = tabs.filter((tab) => !sameTab(tab, tabToClose));
+    setTabs(remaining);
+    if (active && sameTab(active, tabToClose)) setActive(remaining.at(-1) ?? null);
+  }
+
+  function openFile(patch: Patch) {
+    const tab: FileTab = { type: "file", patchId: patch.id };
+    setTabs((current) => current.some((item) => sameTab(item, tab)) ? current : [...current, tab]);
+    setActive(tab);
+    onUserFocus();
   }
 
   return (
@@ -67,34 +74,39 @@ export default function PatchPane({ patches, loading, loadError, isHost, request
         <button type="button" onClick={onClose} aria-label="Close patch review" className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800"><X size={17} /></button>
       </div>
       {loading && patches.length === 0 ? (
-        <p className="p-4 text-sm text-stone-500">Loading patches…</p>
+        <p role="status" className="p-4 text-sm text-stone-500">Loading patches…</p>
       ) : loadError && patches.length === 0 ? (
-        <p role="alert" className="p-4 text-sm text-rose-700 dark:text-rose-300">{loadError}</p>
+        <div role="alert" className="space-y-2 p-4 text-sm text-rose-700 dark:text-rose-300"><p>{loadError}</p><button type="button" onClick={onRetry} className="font-medium underline">Retry</button></div>
       ) : (
         <>
+          {loadError && <div role="alert" className="flex items-center justify-between gap-2 border-b px-4 py-2 text-xs text-rose-700 dark:text-rose-300"><span>{loadError}</span><button type="button" onClick={onRetry} className="underline">Retry</button></div>}
           <PatchList patches={patches} activePatchId={activePatchId} onOpen={openPatch} />
-          <div role="tablist" aria-label="Open patch diffs" className="flex shrink-0 overflow-x-auto border-b border-stone-200 dark:border-stone-800">
+          {tabs.length > 0 && <div role="tablist" aria-label="Open patch tabs" className="flex shrink-0 overflow-x-auto border-b border-stone-200 dark:border-stone-800">
             {tabs.map((tab) => {
-              const patch = tab.type === "diff" ? patches.find((item) => item.id === tab.patchId) : undefined;
-              if (tab.type === "diff" && !patch) return null;
-              const selected = active?.type === tab.type && (tab.type === "diff"
-                ? active.type === "diff" && active.patchId === tab.patchId
-                : active.type === "file" && active.path === tab.path);
+              const patch = patches.find((item) => item.id === tab.patchId);
+              if (!patch) return null;
+              const selected = active !== null && sameTab(active, tab);
               return (
-                <div key={tab.type === "diff" ? tab.patchId : tab.path} role="presentation" className={`flex max-w-48 shrink-0 items-center border-r border-stone-200 dark:border-stone-800 ${selected ? "bg-stone-100 dark:bg-stone-800" : ""}`}>
-                  <button type="button" role="tab" aria-selected={selected} title={tab.type === "diff" ? patch?.path : tab.path}
+                <div key={`${tab.type}-${tab.patchId}`} role="presentation" className={`flex max-w-48 shrink-0 items-center border-r border-stone-200 dark:border-stone-800 ${selected ? "bg-stone-100 dark:bg-stone-800" : ""}`}>
+                  <button type="button" role="tab" aria-selected={selected} title={`${patch.path} (${tab.type})`}
                     onClick={() => { setActive(tab); onUserFocus(); }}
                     className="flex min-w-0 items-center gap-2 px-3 py-2 text-xs text-stone-600 dark:text-stone-300">
                     <span className={`h-2 w-2 shrink-0 rounded-full ${patch?.status === "pending" ? "bg-amber-500" : patch?.status === "accepted" || patch?.status === "applied" ? "bg-emerald-500" : patch?.status === "stale" ? "bg-rose-500" : "bg-stone-300"}`} />
-                    <span className="truncate">{tab.type === "diff" ? basename(patch?.path ?? "") : basename(tab.path)}</span>
+                    {tab.type === "diff" ? <FileDiff size={14} /> : <FileCode size={14} />}
+                    <span className="truncate">{basename(patch.path)}</span>
                   </button>
-                  <button type="button" aria-label={`Close ${tab.type === "diff" ? basename(patch?.path ?? "diff") : basename(tab.path)} tab`} onClick={() => closeTab(tab)} className="mr-1 rounded p-1 text-stone-400 hover:bg-stone-200 dark:hover:bg-stone-700"><X size={12} /></button>
+                  <button type="button" aria-label={`Close ${basename(patch.path)} ${tab.type} tab`} onClick={() => closeTab(tab)} className="mr-1 rounded p-1 text-stone-400 hover:bg-stone-200 dark:hover:bg-stone-700"><X size={12} /></button>
                 </div>
               );
             })}
-          </div>
-          {activePatch ? (
-            <DiffView patch={activePatch} isHost={isHost} onDecision={onDecision} />
+          </div>}
+          {activePatch && active?.type === "file" ? (
+            <div className="min-h-0 flex-1 overflow-auto p-4">
+              <p className="mb-3 break-all font-mono text-xs text-stone-500">{activePatch.path} · Proposed file</p>
+              {activePatch.new_content === undefined ? <p className="text-sm text-stone-500">File preview unavailable.</p> : <pre className="font-mono text-xs leading-5 text-stone-700 dark:text-stone-200">{activePatch.new_content}</pre>}
+            </div>
+          ) : activePatch ? (
+            <DiffView key={activePatch.id} patch={activePatch} isHost={isHost} onDecision={onDecision} onOpenFile={() => openFile(activePatch)} />
           ) : (
             <div className="flex min-h-0 flex-1 items-center justify-center p-6 text-center text-sm text-stone-400">
               {patches.length ? "Select a patch proposal to review its diff." : "When Talon proposes a code change, it will appear here."}

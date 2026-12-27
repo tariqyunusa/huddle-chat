@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LoaderCircle } from "lucide-react";
+import { FileCode, LoaderCircle } from "lucide-react";
 import { PatchStaleError, type Patch } from "../../api";
 import { PatchStatus } from "./PatchList";
 
@@ -72,15 +72,19 @@ function lineCounts(diff: string) {
   return { additions, deletions };
 }
 
-type DiffViewProps = { patch: Patch; isHost: boolean; onDecision: (patchId: string, decision: "accept" | "reject") => Promise<void> };
+type DiffViewProps = { patch: Patch; isHost: boolean; onOpenFile: () => void; onDecision: (patchId: string, decision: "accept" | "reject") => Promise<void> };
 
-export default function DiffView({ patch, isHost, onDecision }: DiffViewProps) {
+export default function DiffView({ patch, isHost, onOpenFile, onDecision }: DiffViewProps) {
   const [inFlight, setInFlight] = useState<"accept" | "reject" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const rows = parseDiff(patch.diff);
   const counts = lineCounts(patch.diff);
   const showActions = isHost && patch.status === "pending";
-  const visibleError = error ?? (patch.status === "pending" ? patch.apply_error : null);
+  const visibleError = patch.status === "stale" ? null : error ?? (patch.status === "pending" ? patch.apply_error : null);
+  const statusMessage = patch.status === "stale" ? "This file changed. Ask Talon to propose a fresh patch."
+    : patch.status === "applied" ? "Changes applied to GitHub."
+    : patch.status === "accepted" ? "This proposal was accepted."
+    : patch.status === "rejected" ? "This proposal was rejected." : null;
 
   async function decide(decision: "accept" | "reject") {
     setInFlight(decision);
@@ -107,6 +111,7 @@ export default function DiffView({ patch, isHost, onDecision }: DiffViewProps) {
             {patch.status === "applied" && patch.pr_url && <a href={patch.pr_url} target="_blank" rel="noreferrer" className="text-xs font-medium text-sky-700 underline underline-offset-2 hover:text-sky-900 dark:text-sky-300 dark:hover:text-sky-100">View pull request</a>}
           </div>
           <p className="mt-1 text-xs text-stone-500">{patch.summary}</p>
+          <button type="button" onClick={onOpenFile} className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-sky-700 hover:underline dark:text-sky-300"><FileCode size={14} /> Open proposed file</button>
         </div>
         {showActions && (
           <div className="flex shrink-0 gap-2">
@@ -120,6 +125,7 @@ export default function DiffView({ patch, isHost, onDecision }: DiffViewProps) {
         )}
       </div>
       {visibleError && <p role="alert" className="border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">{visibleError}</p>}
+      {statusMessage && <p role="status" className={`border-b border-stone-200 px-4 py-2 text-xs dark:border-stone-800 ${patch.status === "stale" ? "text-rose-700 dark:text-rose-300" : "text-stone-600 dark:text-stone-300"}`}>{statusMessage}</p>}
       <div className="min-h-0 flex-1 overflow-auto bg-white dark:bg-stone-950">
         <div className="min-w-max py-2 font-mono text-[11px] leading-5 text-stone-700 dark:text-stone-200">
           {rows.length === 0 ? <p className="px-4 py-5 text-stone-500">No diff content.</p> : rows.map((row, index) => {
@@ -129,10 +135,10 @@ export default function DiffView({ patch, isHost, onDecision }: DiffViewProps) {
             const background = row.change === "add" ? "bg-emerald-50 dark:bg-emerald-950/40" : row.change === "delete" ? "bg-rose-50 dark:bg-rose-950/40" : "";
             return (
               <div key={index} className={`flex whitespace-pre ${background}`}>
-                <span className="sticky left-0 grid w-20 shrink-0 grid-cols-2 border-r border-stone-200 bg-stone-50/95 px-2 text-right text-stone-400 dark:border-stone-800 dark:bg-stone-900/95">
+                <span className="sticky left-0 grid w-16 shrink-0 grid-cols-2 gap-1 border-r border-stone-200 bg-stone-50/95 px-1.5 text-right tabular-nums text-stone-400 dark:border-stone-800 dark:bg-stone-900/95">
                   <span>{row.oldLine ?? ""}</span><span>{row.newLine ?? ""}</span>
                 </span>
-                <span className="w-6 shrink-0 select-none text-center text-stone-400">{row.change === "add" ? "+" : row.change === "delete" ? "−" : " "}</span>
+                <span className="w-5 shrink-0 select-none text-center text-stone-400">{row.change === "add" ? "+" : row.change === "delete" ? "−" : " "}</span>
                 <span className="pr-5">{row.text}</span>
               </div>
             );
