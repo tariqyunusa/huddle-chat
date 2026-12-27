@@ -3,6 +3,7 @@ import { FileCode, FileDiff, X } from "lucide-react";
 import type { Patch } from "../../api";
 import DiffView from "./DiffView";
 import PatchList from "./PatchList";
+import PatchPlans from "./PatchPlans";
 
 type PatchTab = { type: "diff"; patchId: string };
 type FileTab = { type: "file"; patchId: string };
@@ -11,6 +12,7 @@ type PaneTab = PatchTab | FileTab;
 type PatchPaneProps = {
   sessionId: string;
   commentRevision: number;
+  planRevision: number;
   onRefresh: () => Promise<unknown>;
   patches: Patch[];
   loading: boolean;
@@ -32,10 +34,11 @@ function sameTab(a: PaneTab, b: PaneTab) {
   return a.type === b.type && a.patchId === b.patchId;
 }
 
-export default function PatchPane({ sessionId, commentRevision, onRefresh, patches, loading, loadError, onRetry, isHost, requestedPatch,
+export default function PatchPane({ sessionId, commentRevision, planRevision, onRefresh, patches, loading, loadError, onRetry, isHost, requestedPatch,
   onRequestedPatchConsumed, onDecision, onClose, onUserFocus }: PatchPaneProps) {
   const [tabs, setTabs] = useState<PaneTab[]>([]);
   const [active, setActive] = useState<PaneTab | null>(null);
+  const [localPlanRevision, setLocalPlanRevision] = useState(0);
 
   useEffect(() => {
     if (!requestedPatch) return;
@@ -76,6 +79,7 @@ export default function PatchPane({ sessionId, commentRevision, onRefresh, patch
         <div className="flex items-center gap-2 text-sm font-medium text-stone-700 dark:text-stone-200"><FileDiff size={16} /> Patch review</div>
         <button type="button" onClick={onClose} aria-label="Close patch review" className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800"><X size={17} /></button>
       </div>
+      <PatchPlans sessionId={sessionId} revision={planRevision + localPlanRevision} isHost={isHost} onRefreshPatches={onRefresh} />
       {loading && patches.length === 0 ? (
         <p role="status" className="p-4 text-sm text-stone-500">Loading patches…</p>
       ) : loadError && patches.length === 0 ? (
@@ -110,7 +114,7 @@ export default function PatchPane({ sessionId, commentRevision, onRefresh, patch
             </div>
           ) : activePatch ? (
             <DiffView key={activePatch.id} sessionId={sessionId} commentRevision={commentRevision} patch={activePatch} isHost={isHost} onDecision={onDecision} onOpenFile={() => openFile(activePatch)}
-              onRevised={async (patch) => { await onRefresh(); openPatch(patch); }} />
+              onPlanCreated={async () => { setLocalPlanRevision((value) => value + 1); }} />
           ) : (
             <div className="flex min-h-0 flex-1 items-center justify-center p-6 text-center text-sm text-stone-400">
               {patches.length ? "Select a patch proposal to review its diff." : "When Talon proposes a code change, it will appear here."}
