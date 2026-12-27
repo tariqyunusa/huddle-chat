@@ -9,6 +9,9 @@ type FileTab = { type: "file"; patchId: string };
 type PaneTab = PatchTab | FileTab;
 
 type PatchPaneProps = {
+  sessionId: string;
+  commentRevision: number;
+  onRefresh: () => Promise<unknown>;
   patches: Patch[];
   loading: boolean;
   loadError: string | null;
@@ -29,7 +32,7 @@ function sameTab(a: PaneTab, b: PaneTab) {
   return a.type === b.type && a.patchId === b.patchId;
 }
 
-export default function PatchPane({ patches, loading, loadError, onRetry, isHost, requestedPatch,
+export default function PatchPane({ sessionId, commentRevision, onRefresh, patches, loading, loadError, onRetry, isHost, requestedPatch,
   onRequestedPatchConsumed, onDecision, onClose, onUserFocus }: PatchPaneProps) {
   const [tabs, setTabs] = useState<PaneTab[]>([]);
   const [active, setActive] = useState<PaneTab | null>(null);
@@ -106,7 +109,8 @@ export default function PatchPane({ patches, loading, loadError, onRetry, isHost
               {activePatch.new_content === undefined ? <p className="text-sm text-stone-500">File preview unavailable.</p> : <pre className="font-mono text-xs leading-5 text-stone-700 dark:text-stone-200">{activePatch.new_content}</pre>}
             </div>
           ) : activePatch ? (
-            <DiffView key={activePatch.id} patch={activePatch} isHost={isHost} onDecision={onDecision} onOpenFile={() => openFile(activePatch)} />
+            <DiffView key={activePatch.id} sessionId={sessionId} commentRevision={commentRevision} patch={activePatch} isHost={isHost} onDecision={onDecision} onOpenFile={() => openFile(activePatch)}
+              onRevised={async (patch) => { await onRefresh(); openPatch(patch); }} />
           ) : (
             <div className="flex min-h-0 flex-1 items-center justify-center p-6 text-center text-sm text-stone-400">
               {patches.length ? "Select a patch proposal to review its diff." : "When Talon proposes a code change, it will appear here."}

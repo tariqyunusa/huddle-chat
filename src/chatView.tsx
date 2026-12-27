@@ -282,6 +282,7 @@ export default function ChatView({
   const [toolsSidebarOpen, setToolsSidebarOpen] = useState(false);
   const [hasAttachedRepo, setHasAttachedRepo] = useState(false);
   const [patchPaneOpen, setPatchPaneOpen] = useState(false);
+  const [commentRevision, setCommentRevision] = useState(0);
   const [requestedPatch, setRequestedPatch] = useState<{ id: string; requestId: number } | null>(null);
   const lastPatchFocusAt = useRef(0);
   const { patches, loading: patchesLoading, error: patchesError, refresh: refreshPatches, decide: decidePatch } = usePatches(sessionId);
@@ -424,6 +425,12 @@ export default function ChatView({
       if (data.type === "patch_updated") {
         if (data.session_id && data.session_id !== sessionId) return;
         void refreshPatches().catch(() => undefined);
+        return;
+      }
+
+      if (data.type === "patch_comment") {
+        if (data.session_id && data.session_id !== sessionId) return;
+        setCommentRevision((current) => current + 1);
         return;
       }
 
@@ -958,6 +965,9 @@ export default function ChatView({
       )}
       {patchPaneOpen && (
         <PatchPane
+          sessionId={sessionId}
+          commentRevision={commentRevision}
+          onRefresh={refreshPatches}
           onRetry={() => void refreshPatches().catch(() => undefined)}
           patches={patches}
           loading={patchesLoading}

@@ -26,7 +26,9 @@ export type Patch = {
   id: string;
   path: string;
   summary: string;
-  status: "pending" | "accepted" | "applied" | "rejected" | "stale";
+  status: "pending" | "accepted" | "applied" | "rejected" | "stale" | "superseded";
+  version?: number;
+  supersedes_id?: string | null;
   proposed_by: string;
   requested_by?: string | null;
   requested_by_name?: string | null;
@@ -49,6 +51,33 @@ export class PatchStaleError extends Error {
     super(message);
     this.name = "PatchStaleError";
   }
+}
+
+export type PatchComment = {
+  id: string; patch_id: string; side: "old" | "new"; line: number;
+  body: string; author_name: string; created_at: string;
+};
+
+export async function getPatchComments(sessionId: string, patchId: string): Promise<PatchComment[]> {
+  const res = await apiFetch(`/sessions/${encodeURIComponent(sessionId)}/patches/${encodeURIComponent(patchId)}/comments`);
+  if (!res.ok) throw await patchRequestError(res);
+  return res.json();
+}
+
+export async function addPatchComment(sessionId: string, patchId: string, comment: Pick<PatchComment, "side" | "line" | "body">): Promise<PatchComment> {
+  const res = await apiFetch(`/sessions/${encodeURIComponent(sessionId)}/patches/${encodeURIComponent(patchId)}/comments`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(comment),
+  });
+  if (!res.ok) throw await patchRequestError(res);
+  return res.json();
+}
+
+export async function revisePatch(sessionId: string, patchId: string, instruction: string): Promise<Patch> {
+  const res = await apiFetch(`/sessions/${encodeURIComponent(sessionId)}/patches/${encodeURIComponent(patchId)}/revise`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ instruction }),
+  });
+  if (!res.ok) throw await patchRequestError(res);
+  return res.json();
 }
 
 async function patchRequestError(res: Response): Promise<Error> {
