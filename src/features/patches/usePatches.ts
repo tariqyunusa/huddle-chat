@@ -54,7 +54,7 @@ export function usePatches(sessionId: string) {
     } catch (cause) {
       if (cause instanceof PatchStaleError) {
         setPatches((current) => current.map((patch) =>
-          patch.id === patchId ? { ...patch, status: "stale", decided_at: new Date().toISOString() } : patch,
+          patch.id === patchId ? { ...patch, status: "stale", apply_error: cause.message, decided_at: new Date().toISOString() } : patch,
         ));
       }
       throw cause;

@@ -81,7 +81,7 @@ export default function DiffView({ patch, isHost, onOpenFile, onDecision }: Diff
   const counts = lineCounts(patch.diff);
   const showActions = isHost && patch.status === "pending";
   const visibleError = patch.status === "stale" ? null : error ?? (patch.status === "pending" ? patch.apply_error : null);
-  const statusMessage = patch.status === "stale" ? "This file changed. Ask Talon to propose a fresh patch."
+  const statusMessage = patch.status === "stale" ? patch.apply_error ?? "This file changed. Ask Talon to propose a fresh patch."
     : patch.status === "applied" ? "Changes applied to GitHub."
     : patch.status === "accepted" ? "This proposal was accepted."
     : patch.status === "rejected" ? "This proposal was rejected." : null;
