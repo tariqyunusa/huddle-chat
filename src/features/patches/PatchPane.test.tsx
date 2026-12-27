@@ -18,6 +18,12 @@ function renderPane(overrides: Partial<React.ComponentProps<typeof PatchPane>> =
 }
 
 describe("patch review pane", () => {
+  it("shows requester and approver names", () => {
+    renderPane({ patches: [{ ...patch, status: "applied", requested_by_name: "Alex", decided_by_name: "Sam" }] });
+    expect(screen.getByText("Requested by Alex")).toBeVisible();
+    expect(screen.getByText("Approved by Sam")).toBeVisible();
+  });
+
   it("opens the proposed file alongside its diff and returns to the diff on close", () => {
     renderPane();
     fireEvent.click(screen.getByRole("button", { name: "Open proposed file" }));

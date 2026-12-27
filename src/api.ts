@@ -28,6 +28,10 @@ export type Patch = {
   summary: string;
   status: "pending" | "accepted" | "applied" | "rejected" | "stale";
   proposed_by: string;
+  requested_by?: string | null;
+  requested_by_name?: string | null;
+  decided_by?: string | null;
+  decided_by_name?: string | null;
   created_at: string;
   decided_at: string | null;
   diff: string;

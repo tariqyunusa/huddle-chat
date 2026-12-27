@@ -111,6 +111,10 @@ export default function DiffView({ patch, isHost, onOpenFile, onDecision }: Diff
             {patch.status === "applied" && patch.pr_url && <a href={patch.pr_url} target="_blank" rel="noreferrer" className="text-xs font-medium text-sky-700 underline underline-offset-2 hover:text-sky-900 dark:text-sky-300 dark:hover:text-sky-100">View pull request</a>}
           </div>
           <p className="mt-1 text-xs text-stone-500">{patch.summary}</p>
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-stone-500 dark:text-stone-400">
+            <span>Requested by {patch.requested_by_name ?? "Unknown"}</span>
+            {patch.decided_by_name && <span>{patch.status === "rejected" ? "Rejected" : patch.status === "stale" ? "Reviewed" : "Approved"} by {patch.decided_by_name}</span>}
+          </div>
           <button type="button" onClick={onOpenFile} className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-sky-700 hover:underline dark:text-sky-300"><FileCode size={14} /> Open proposed file</button>
         </div>
         {showActions && (
