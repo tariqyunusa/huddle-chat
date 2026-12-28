@@ -42,11 +42,16 @@ import BillingCallbackPage from "./BillingCallbackPage";
 import SettingsModal from "./SettingsModal";
 import OnboardingInviteScreen from "./OnboardingInviteScreen";
 import ProjectsView from "./ProjectsView";
+import PluginsView from "./PluginsView";
 import ProjectMenu from "./ProjectMenu";
 
 function getSessionFromUrl(): string | null {
   const params = new URLSearchParams(window.location.search);
   return params.get("session");
+}
+
+function getViewFromUrl(): string | null {
+  return new URLSearchParams(window.location.search).get("view");
 }
 
 function getInviteTokenFromUrl(): string | null {
@@ -109,7 +114,8 @@ function App() {
   const [activeSessionId, setActiveSessionId] = useState<string | null>(
     getSessionFromUrl(),
   );
-  const [projectsOpen, setProjectsOpen] = useState(false);
+  const [projectsOpen, setProjectsOpen] = useState(() => getViewFromUrl() === "projects");
+  const [pluginsOpen, setPluginsOpen] = useState(() => getViewFromUrl() === "plugins");
   const [projectsExpanded, setProjectsExpanded] = useState(true);
   const [sessionsExpanded, setSessionsExpanded] = useState(true);
   const [createProjectRequested, setCreateProjectRequested] = useState(false);
@@ -144,7 +150,6 @@ function App() {
   const [creating, setCreating] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [billingOpen, setBillingOpen] = useState(false);
-  const [settingsSection, setSettingsSection] = useState<string | undefined>();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     () => localStorage.getItem("huddle_sidebar_collapsed") === "true",
@@ -161,7 +166,6 @@ function App() {
 
   const closeSettings = useCallback(() => {
     setSettingsOpen(false);
-    setSettingsSection(undefined);
     window.requestAnimationFrame(() => settingsMenuFocusRef.current?.());
   }, []);
 
@@ -175,12 +179,25 @@ function App() {
     const result = url.searchParams.get("github");
     if (!result) return;
     url.searchParams.delete("github");
+    url.searchParams.set("view", "plugins");
     window.history.replaceState({}, "", url);
     if (result === "connected") showToast("success", "GitHub connected.");
     else showToast("error", "Couldn't connect GitHub. Try again.");
-    setSettingsSection("connectors");
-    setSettingsOpen(true);
+    setProjectsOpen(false);
+    setPluginsOpen(true);
   }, [userId]);
+
+  useEffect(() => {
+    function handleNavigation() {
+      const view = getViewFromUrl();
+      setProjectsOpen(view === "projects");
+      setPluginsOpen(view === "plugins");
+      setActiveSessionId(getSessionFromUrl());
+      setSidebarOpen(false);
+    }
+    window.addEventListener("popstate", handleNavigation);
+    return () => window.removeEventListener("popstate", handleNavigation);
+  }, []);
 
   useEffect(() => {
     if (!userId) return;
@@ -292,7 +309,7 @@ function App() {
         if (sessionsRequestVersion.current !== requestVersion) return;
         setSessions(loadedSessions);
 
-        if (!getSessionFromUrl() && !inviteToken) {
+        if (!getSessionFromUrl() && !getViewFromUrl() && !inviteToken) {
           if (loadedSessions.length > 0) {
             openSession(loadedSessions[0].id);
           } else {
@@ -314,7 +331,10 @@ function App() {
   function openSession(id: string) {
     setActiveSessionId(id);
     setProjectsOpen(false);
+    setPluginsOpen(false);
+    setSidebarOpen(false);
     const url = new URL(window.location.href);
+    url.searchParams.delete("view");
     url.searchParams.set("session", id);
     window.history.pushState({}, "", url);
   }
@@ -479,11 +499,22 @@ function App() {
 
   function openProjects() {
     setProjectsOpen(true);
+    setPluginsOpen(false);
     setSidebarOpen(false);
     setActiveSessionId(null);
     const url = new URL(window.location.href);
     url.searchParams.delete("session");
+    url.searchParams.set("view", "projects");
     window.history.pushState({}, "", url);
+  }
+
+  function openPlugins() {
+    setPluginsOpen(true);
+    setProjectsOpen(false);
+    setSidebarOpen(false);
+    const url = new URL(window.location.href);
+    url.searchParams.set("view", "plugins");
+    if (url.href !== window.location.href) window.history.pushState({}, "", url);
   }
 
   if (window.location.pathname === "/reset-password" && resetToken) {
@@ -593,7 +624,7 @@ function App() {
   );
 
   return (
-    <div className="flex h-screen w-screen bg-white  text-stone-800 ">
+    <div className="flex h-dvh w-full overflow-hidden bg-white text-stone-800">
       <div
         className={`fixed inset-0 z-30 bg-black/30 transition-opacity duration-200 ease-out motion-reduce:transition-none md:hidden ${sidebarOpen ? "opacity-100" : "pointer-events-none opacity-0"}`}
         aria-hidden="true"
@@ -601,7 +632,7 @@ function App() {
       />
       <aside
         id="session-sidebar"
-        className={`fixed md:static inset-y-0 left-0 z-40 w-64 ${
+        className={`fixed md:static inset-y-0 left-0 z-40 w-64 shrink-0 overflow-hidden ${
           sidebarCollapsed ? "md:w-12" : "md:w-64"
         } bg-stone-50 border-r border-stone-200 flex flex-col transform transition-transform duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
@@ -609,7 +640,7 @@ function App() {
       >
         {/* Full sidebar. On mobile this is always the drawer content. */}
         <div
-          className={`flex h-full w-64 shrink-0 flex-col ${sidebarCollapsed ? "md:hidden" : ""}`}
+          className={`flex h-full min-h-0 w-64 shrink-0 flex-col ${sidebarCollapsed ? "md:hidden" : ""}`}
         >
           <div className="flex items-center gap-2 px-3 pt-3">
             <img src="/huddle-logo-side_bar.svg" alt="Huddle" className="h-10 w-10" />
@@ -644,10 +675,8 @@ function App() {
             </button>
             <button
               type="button"
-              onClick={() => {
-                setSettingsSection("connectors");
-                setSettingsOpen(true);
-              }}
+              onClick={openPlugins}
+              aria-current={pluginsOpen ? "page" : undefined}
               className="no-inset flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm text-stone-600 transition-colors hover:bg-stone-200"
             >
               <Plug size={16} /> Plugins
@@ -663,7 +692,7 @@ function App() {
             </button>
           </div>
 
-          <div className="sidebar-scroll flex-1 overflow-y-auto">
+          <div className="sidebar-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain">
             {archivedOpen && (
               <div
                 id="sidebar-archived-projects"
@@ -951,10 +980,8 @@ function App() {
               <AtSign size={16} />
             </button>
             <button
-              onClick={() => {
-                setSettingsSection("connectors");
-                setSettingsOpen(true);
-              }}
+              onClick={openPlugins}
+              aria-current={pluginsOpen ? "page" : undefined}
               aria-label="Plugins"
               title="Plugins"
               className="composer-btn no-inset flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg transition-colors"
@@ -981,13 +1008,10 @@ function App() {
       )}
 
       {settingsOpen && (
-        <SettingsModal
-          initialSection={settingsSection}
-          onClose={closeSettings}
-        />
+        <SettingsModal onClose={closeSettings} />
       )}
 
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <div className="md:hidden flex items-center gap-3 px-4 py-3 border-b border-stone-200">
           <button
             onClick={() => setSidebarOpen(true)}
@@ -1000,12 +1024,14 @@ function App() {
             <Menu size={20} />
           </button>
           <span className="text-sm font-medium text-stone-700">
-            {projectsOpen ? "Projects" : "Huddle"}
+            {pluginsOpen ? "Plugins" : projectsOpen ? "Projects" : "Huddle"}
           </span>
         </div>
 
-        <main className="flex-1 flex flex-col">
-          {projectsOpen ? (
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          {pluginsOpen ? (
+            <PluginsView />
+          ) : projectsOpen ? (
             <ProjectsView
               createProjectRequested={createProjectRequested}
               onCreateProjectRequestHandled={() =>

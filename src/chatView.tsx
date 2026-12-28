@@ -20,6 +20,7 @@ import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import PatchPane from "./features/patches/PatchPane";
 import { usePatches } from "./features/patches/usePatches";
 import ChatToolsSidebar from "./ChatToolsSidebar";
+import ConnectorLogo, { connectorLogos } from "./ConnectorLogo";
 
 type ChatMessage = {
   type: "message" | "thinking" | "error" | "document_shared";
@@ -86,15 +87,15 @@ const MAX_PDF_BYTES = 10 * 1024 * 1024;
 const MAX_ATTACHMENTS = 3;
 
 const CONNECTOR_SUGGESTIONS = [
-  { id: "github", name: "GitHub", terms: ["github", "repo", "repository", "pull request", "prs", "pr", "github issue", "commit"], logo: "/logos/GitHub_light.svg", darkLogo: "/logos/GitHub_dark.svg", detail: "Choose a repository to add it to this chat", action: "Choose repo", available: true },
-  { id: "slack", name: "Slack", terms: ["slack", "channel", "workspace message"], logo: "/logos/slack.svg", detail: "Bring team conversations into this chat", action: "Coming soon", available: false },
-  { id: "gmail", name: "Gmail", terms: ["gmail", "email", "inbox", "mail"], logo: "/logos/gmail.svg", detail: "Find and discuss email in this chat", action: "Coming soon", available: false },
+  { id: "github", name: "GitHub", terms: ["github", "repo", "repository", "pull request", "prs", "pr", "github issue", "commit"], detail: "Choose a repository to add it to this chat", action: "Choose repo", available: true },
+  { id: "slack", name: "Slack", terms: ["slack", "channel", "workspace message"], detail: "Bring team conversations into this chat", action: "Coming soon", available: false },
+  { id: "gmail", name: "Gmail", terms: ["gmail", "email", "inbox", "mail"], detail: "Find and discuss email in this chat", action: "Coming soon", available: false },
   { id: "google-drive", name: "Google Drive", terms: ["google drive", "drive", "google docs", "docs", "sheets", "spreadsheet"], detail: "Find and discuss your files", action: "Coming soon", available: false },
   { id: "notion", name: "Notion", terms: ["notion", "wiki", "knowledge base"], detail: "Connect your team notes and docs", action: "Coming soon", available: false },
   { id: "linear", name: "Linear", terms: ["linear", "roadmap", "linear issue"], detail: "Bring projects and roadmaps into this chat", action: "Coming soon", available: false },
   { id: "jira", name: "Jira", terms: ["jira", "jira issue", "sprint", "ticket"], detail: "Explore project work alongside your team", action: "Coming soon", available: false },
   { id: "confluence", name: "Atlassian Confluence", terms: ["confluence", "atlassian"], detail: "Find and discuss team documentation", action: "Coming soon", available: false },
-];
+].map((connector) => ({ ...connector, ...connectorLogos[connector.id] }));
 
 function decorateComposerMention(root: HTMLElement, participants: Participant[]): string | null {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -147,7 +148,7 @@ function decorateComposerMention(root: HTMLElement, participants: Participant[])
     const logo = document.createElement("img");
     logo.src = match.logo;
     logo.alt = "";
-    logo.className = "connector-mention-logo connector-logo-light";
+    logo.className = `connector-mention-logo ${match.darkLogo ? "connector-logo-light" : ""}`;
     chip.append(logo);
   }
   if (match.kind === "connector" && match.darkLogo) {
@@ -656,7 +657,7 @@ export default function ChatView({
   }
 
   return (
-    <div className="flex flex-col h-screen bg-white">
+    <div className="flex min-h-0 flex-1 flex-col bg-white">
       <header className=" px-6 py-3 flex justify-between items-center">
         <p className="text-sm font-medium text-stone-700">{title || "Talon"}</p>
         <div className="flex items-center gap-3">
@@ -747,7 +748,7 @@ export default function ChatView({
           {suggestedConnector && !dismissedConnectorSuggestion && !(suggestedConnector.id === "github" && repoPanelOpen) && (
             <div className="connector-suggestion" role="region" aria-label={`Suggested connector: ${suggestedConnector.name}`}>
               <div className="flex min-w-0 items-center gap-3">
-                {suggestedConnector.logo ? <span className="connector-logo-wrap flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-stone-100 p-2 dark:bg-stone-800"><img src={suggestedConnector.logo} alt="" className="connector-logo-light h-full w-full object-contain" />{suggestedConnector.darkLogo && <img src={suggestedConnector.darkLogo} alt="" className="connector-logo-dark h-full w-full object-contain" />}</span> : <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-600 dark:bg-stone-800 dark:text-stone-300"><GitCompareArrows size={17} /></div>}
+                <span className="connector-logo-wrap flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-stone-100 p-2 dark:bg-stone-800"><ConnectorLogo id={suggestedConnector.id} className="size-full" /></span>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium">{suggestedConnector.name}</p>
                   <p className="text-xs text-stone-500 dark:text-stone-400">{suggestedConnector.detail}</p>

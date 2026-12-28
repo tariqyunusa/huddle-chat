@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
-import { X, Settings, User,UserShield, HardDrive, Plug, type LucideIcon } from "lucide-react";
+import { X, Settings, User,UserShield, HardDrive, type LucideIcon } from "lucide-react";
 import MemorySettings from "./MemorySettings";
-import ConnectorsSettings from "./ConnectorsSettings"
 
 type SettingsSectionConfig = {
   id: string;
@@ -41,13 +40,6 @@ const SETTINGS_SECTIONS: SettingsSectionConfig[] = [
     group: "Settings",
     component: MemorySettings,
   },
-  {
-  id: "connectors",
-  label: "Customize",
-  icon: Plug,
-  group: "Integrations",
-  component: ConnectorsSettings,
-},
 ];
 
 export default function SettingsModal({ onClose, initialSection  }: { onClose: () => void; initialSection?: string }) {
