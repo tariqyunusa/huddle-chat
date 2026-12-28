@@ -1,8 +1,6 @@
-import { useEffect, useState } from "react";
-import {
-  Activity, Check, Clock3, Code2, ExternalLink, FileText, Globe, HardDrive,
-  Layers3, Lock, MessageSquare, Search, Kanban, 
-} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ExternalLink, Globe, Lock, MoreHorizontal, Plus, Search } from "lucide-react";
+import ConnectorLogo from "./ConnectorLogo";
 import { useToast } from "./Toast";
 import {
   getGithubInstallations, getGithubInstallUrl, getGithubRepos,
@@ -14,19 +12,17 @@ type Connector = {
   name: string;
   description: string;
   category: string;
-  icon: typeof Code2;
-  iconClass: string;
   availability: "available" | "coming-soon";
 };
 
 const CONNECTORS: Connector[] = [
-  { id: "github", name: "GitHub", description: "Bring repositories and code into your conversations.", category: "Development", icon: Code2, iconClass: "bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900", availability: "available" },
-  { id: "google-drive", name: "Google Drive", description: "Find and discuss your documents, spreadsheets, and files.", category: "Files & content", icon: HardDrive, iconClass: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300", availability: "coming-soon" },
-  { id: "slack", name: "Slack", description: "Bring team conversations and shared context into Huddle.", category: "Communication", icon: MessageSquare, iconClass: "bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-300", availability: "coming-soon" },
-  { id: "notion", name: "Notion", description: "Connect notes, docs, and knowledge your team has collected.", category: "Files & content", icon: FileText, iconClass: "bg-stone-100 text-stone-800 dark:bg-stone-800 dark:text-stone-100", availability: "coming-soon" },
-  { id: "linear", name: "Linear", description: "Give Huddle context from projects, issues, and roadmaps.", category: "Development", icon: Layers3, iconClass: "bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300", availability: "coming-soon" },
-  { id: "jira", name: "Jira", description: "Explore project work and issue details alongside your team.", category: "Development", icon: Kanban, iconClass: "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300", availability: "coming-soon" },
-  { id: "atlassian", name: "Atlassian Confluence", description: "Make team documentation easier to find and discuss.", category: "Files & content", icon: Activity, iconClass: "bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300", availability: "coming-soon" },
+  { id: "github", name: "GitHub", description: "Bring repositories and code into your conversations.", category: "Development", availability: "available" },
+  { id: "google-drive", name: "Google Drive", description: "Find and discuss your documents, spreadsheets, and files.", category: "Files & content", availability: "coming-soon" },
+  { id: "slack", name: "Slack", description: "Bring team conversations and shared context into Huddle.", category: "Communication", availability: "coming-soon" },
+  { id: "notion", name: "Notion", description: "Connect notes, docs, and knowledge your team has collected.", category: "Files & content", availability: "coming-soon" },
+  { id: "linear", name: "Linear", description: "Give Huddle context from projects, issues, and roadmaps.", category: "Development", availability: "coming-soon" },
+  { id: "jira", name: "Jira", description: "Explore project work and issue details alongside your team.", category: "Development", availability: "coming-soon" },
+  { id: "confluence", name: "Atlassian Confluence", description: "Make team documentation easier to find and discuss.", category: "Files & content", availability: "coming-soon" },
 ];
 
 function manageUrl(i: GithubInstallation) {
@@ -41,6 +37,29 @@ export default function ConnectorsSettings() {
   const [repos, setRepos] = useState<GithubRepo[]>([]);
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const accessRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    function closeOnOutside(event: PointerEvent) {
+      if (!menuRef.current?.contains(event.target as Node)) setMenuOpen(false);
+    }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", closeOnOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [menuOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -74,7 +93,7 @@ export default function ConnectorsSettings() {
   const categories = [...new Set(filtered.map((item) => item.category))];
 
   return (
-    <div className="max-w-4xl space-y-8">
+    <div className="@container w-full space-y-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm text-stone-500 dark:text-stone-400">Bring the tools your team uses into Huddle.</p>
@@ -86,58 +105,60 @@ export default function ConnectorsSettings() {
         </label>
       </div>
 
-      {categories.length === 0 ? (
+      {filtered.length === 0 ? (
         <p className="rounded-xl border border-dashed border-stone-300 px-5 py-10 text-center text-sm text-stone-500 dark:border-stone-700 dark:text-stone-400">No connectors match “{query}”. Try another search.</p>
-      ) : categories.map((category) => (
-        <section key={category} className="space-y-3">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500">{category}</h3>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      ) : (
+          <div className="space-y-6">
+            {categories.map((category) => (
+              <section key={category} className="space-y-2">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-400 dark:text-stone-500">{category}</h2>
+                <div className="grid grid-cols-1 gap-2 @md:grid-cols-2">
             {filtered.filter((item) => item.category === category).map((item) => {
-              const Icon = item.icon;
               const connected = item.id === "github" && installs !== null && installs.length > 0;
               const loading = item.id === "github" && installs === null;
               return (
-                <article key={item.id} className="flex min-h-48 flex-col rounded-2xl border border-stone-200 bg-white p-4 transition hover:border-stone-300 dark:border-stone-800 dark:bg-stone-900 dark:hover:border-stone-700">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${item.iconClass}`}><Icon size={19} strokeWidth={1.8} /></div>
-                    {connected ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"><Check size={12} /> Connected</span>
-                    ) : item.availability === "coming-soon" ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-2 py-1 text-[11px] font-medium text-stone-500 dark:bg-stone-800 dark:text-stone-400"><Clock3 size={12} /> Coming soon</span>
-                    ) : null}
+                <article key={item.id} className="flex min-w-0 items-center gap-3 rounded-xl bg-stone-50 p-3 transition hover:bg-stone-100 dark:bg-stone-900 dark:hover:bg-stone-800">
+                  <div className="flex size-9 shrink-0 items-center justify-center rounded-lg"><ConnectorLogo id={item.id} className="size-5" /></div>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">{item.name}</h3>
+                    <p className="mt-0.5 text-xs leading-4 text-stone-500 dark:text-stone-400">{item.description}</p>
+                    {item.availability === "coming-soon" && <span className="text-[11px] text-stone-400">Coming soon</span>}
                   </div>
-                  <h4 className="mt-4 text-sm font-semibold text-stone-900 dark:text-stone-100">{item.name}</h4>
-                  <p className="mt-1 flex-1 text-xs leading-5 text-stone-500 dark:text-stone-400">{item.description}</p>
-                  {item.id === "github" ? (
-                    <div className="mt-4 flex items-center justify-between gap-2">
-                      {loading ? <span className="text-xs text-stone-400">Checking connection…</span> : connected ? <span className="text-xs text-stone-500 dark:text-stone-400">{installs?.length ?? 0} {installs?.length === 1 ? "account" : "accounts"} · {repos.length} repos</span> : <span className="text-xs text-stone-500 dark:text-stone-400">Not connected</span>}
-                      {!loading && connectButton(connected ? "Manage" : "Connect")}
+                  {connected ? (
+                    <div ref={menuRef} className="relative shrink-0">
+                      <button ref={menuButtonRef} type="button" aria-label={`${item.name} options`} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)} className="no-inset flex size-8 items-center justify-center rounded-lg text-stone-500 hover:bg-stone-100 dark:hover:bg-stone-800"><MoreHorizontal size={17} /></button>
+                      {menuOpen && <div className="absolute right-0 top-full z-10 mt-1 w-40 rounded-lg border border-stone-200 bg-white p-1 shadow-lg dark:border-stone-700 dark:bg-stone-900">
+                        <button type="button" onClick={() => { setMenuOpen(false); accessRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }} className="no-inset w-full rounded-md px-2 py-1.5 text-left text-xs text-stone-700 hover:bg-stone-100 dark:text-stone-200 dark:hover:bg-stone-800">Manage access</button>
+                        <button type="button" onClick={() => { setMenuOpen(false); void connect(); }} disabled={busy} className="no-inset w-full rounded-md px-2 py-1.5 text-left text-xs text-stone-700 hover:bg-stone-100 dark:text-stone-200 dark:hover:bg-stone-800">Add account</button>
+                      </div>}
                     </div>
                   ) : (
-                    <div className="mt-4 flex items-center gap-1.5 text-xs text-stone-400 dark:text-stone-500"><Clock3 size={13} /> On our roadmap</div>
+                    <button type="button" aria-label={`Connect ${item.name}`} title={item.availability === "coming-soon" ? "Coming soon" : `Connect ${item.name}`} disabled={loading || busy || item.availability === "coming-soon"} onClick={() => void connect()} className="no-inset flex size-8 shrink-0 items-center justify-center rounded-lg text-stone-500 hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-stone-800"><Plus size={17} /></button>
                   )}
                 </article>
               );
             })}
+                </div>
+              </section>
+            ))}
           </div>
-        </section>
-      ))}
+      )}
 
       {installs && installs.length > 0 && (
-        <section className="space-y-4 border-t border-stone-200 pt-6 dark:border-stone-800">
+        <section ref={accessRef} className="space-y-4 border-t border-stone-200 pt-6 dark:border-stone-800">
           <div>
             <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">GitHub access</h3>
             <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">Choose which repositories Huddle can use. Access is read-only.</p>
           </div>
           <div className="space-y-2">
             {installs.map((installation) => (
-              <div key={installation.installation_id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 px-4 py-3 dark:border-stone-800">
+              <div key={installation.installation_id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-stone-50 px-4 py-3 dark:bg-stone-900">
                 <div><p className="text-sm font-medium text-stone-800 dark:text-stone-100">{installation.account}</p><p className="text-xs text-stone-500 dark:text-stone-400">GitHub account</p></div>
                 <a href={manageUrl(installation)} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-xs text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100">Manage on GitHub <ExternalLink size={12} /></a>
               </div>
             ))}
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 px-4 py-3 dark:border-stone-800">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-stone-50 px-4 py-3 dark:bg-stone-900">
             <div><p className="text-sm font-medium text-stone-800 dark:text-stone-100">Accessible repositories</p><p className="text-xs text-stone-500 dark:text-stone-400">{repos.length} repositories · {repos.filter((repo) => repo.private).length} private</p></div>
             {connectButton("Add or change repos")}
           </div>
