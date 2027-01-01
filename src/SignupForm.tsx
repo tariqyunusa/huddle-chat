@@ -1,9 +1,10 @@
 import { useRef, useState } from "react";
-import { signup, login } from "./api";
+import { signup, login, updateAvatar } from "./api";
+import ProfileAvatarPicker from "./ProfileAvatarPicker";
 import { useToast } from "./Toast";
 import { AnimatePresence, motion } from "motion/react";
 import AuthTransition from "./AuthTransition";
-import { Camera, Check, ChevronDown, Eye, EyeOff, UserRound, X } from "lucide-react";
+import { Check, ChevronDown, Eye, EyeOff } from "lucide-react";
 
 type Step = "email" | "password" | "name";
 
@@ -28,7 +29,7 @@ export default function SignupForm({
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(initialProfile?.avatarUrl ?? null);
-  const avatarInput = useRef<HTMLInputElement>(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
   const roleTrigger = useRef<HTMLButtonElement>(null);
   const roleOptions = useRef<Array<HTMLButtonElement | null>>([]);
   const roles = [
@@ -76,6 +77,10 @@ export default function SignupForm({
         localStorage.setItem("huddle_email_verified", String(result.email_verified));
         userId = result.user_id;
       }
+      if (avatarUrl) {
+        try { await updateAvatar(avatarUrl); }
+        catch { showToast("error", "Your photo couldn't be saved. You can add it in Account settings."); }
+      }
       localStorage.setItem("huddle_onboarding_invite_pending", "true");
       onSignedUp(userId);
     } catch (err) {
@@ -90,22 +95,6 @@ export default function SignupForm({
 
   const field =
     "w-full rounded-xl border border-stone-300 bg-white px-4 py-3 text-left text-base outline-none placeholder:text-stone-400 focus:border-blue-100 focus:ring-1 focus:ring-blue-100 dark:bg-stone-900 dark:focus:border-blue-400 dark:focus:ring-blue-100";
-
-  function handleAvatarChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      showToast("error", "Choose an image file to use as your profile photo.");
-      event.target.value = "";
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      showToast("error", "Profile photos must be 5 MB or smaller.");
-      event.target.value = "";
-      return;
-    }
-    setAvatarUrl(URL.createObjectURL(file));
-  }
 
   return (
     <main className="relative flex min-h-screen items-center justify-center bg-white px-4 py-12 text-stone-950 dark:bg-stone-950">
@@ -275,55 +264,7 @@ export default function SignupForm({
               {step === "name" && (
                 <>
                   <div className="flex justify-center">
-                    <div className="relative">
-                      <button
-                        type="button"
-                        onClick={() => avatarInput.current?.click()}
-                    className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full bg-stone-200 text-stone-500 transition hover:ring-4 hover:ring-blue-100 active:scale-[0.97] dark:bg-stone-800"
-                        aria-label={
-                          avatarUrl
-                            ? "Change profile photo"
-                            : "Add profile photo"
-                        }
-                      >
-                        {avatarUrl ? (
-                          <img
-                            src={avatarUrl}
-                            alt="Profile photo preview"
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <UserRound size={30} strokeWidth={1.6} />
-                        )}
-                      </button>
-                      <input
-                        ref={avatarInput}
-                        type="file"
-                        accept="image/*"
-                        className="sr-only"
-                        onChange={handleAvatarChange}
-                        aria-label="Choose a profile photo"
-                      />
-                      {avatarUrl ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            URL.revokeObjectURL(avatarUrl);
-                            setAvatarUrl(null);
-                            if (avatarInput.current)
-                              avatarInput.current.value = "";
-                          }}
-                          className="absolute -right-1 -top-1 rounded-full bg-white p-1.5 text-stone-600 shadow dark:bg-stone-700 dark:text-stone-100"
-                          aria-label="Remove profile photo"
-                        >
-                          <X size={14} />
-                        </button>
-                      ) : (
-                        <span className="absolute bottom-0 right-0 rounded-full bg-blue-600 p-1.5 text-white">
-                          <Camera size={14} />
-                        </span>
-                      )}
-                    </div>
+                    <ProfileAvatarPicker value={avatarUrl} onChange={setAvatarUrl} onBusyChange={setAvatarBusy} />
                   </div>
                   <input
                     className={field}
@@ -399,7 +340,7 @@ export default function SignupForm({
           </AnimatePresence>
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || avatarBusy}
             className="auth-button w-full rounded-2xl bg-blue-600 px-4 py-4 text-base font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50"
           >
             {loading

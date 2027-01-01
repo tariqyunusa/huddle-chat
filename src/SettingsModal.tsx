@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 import { X, Settings, User,UserShield, HardDrive, type LucideIcon } from "lucide-react";
 import MemorySettings from "./MemorySettings";
+import AccountSettings from "./AccountSettings";
 
 type SettingsSectionConfig = {
   id: string;
@@ -42,7 +43,7 @@ const SETTINGS_SECTIONS: SettingsSectionConfig[] = [
   },
 ];
 
-export default function SettingsModal({ onClose, initialSection  }: { onClose: () => void; initialSection?: string }) {
+export default function SettingsModal({ onClose, initialSection, onAvatarChange }: { onClose: () => void; initialSection?: string; onAvatarChange: (url: string | null) => void }) {
   const [activeSection, setActiveSection] = useState<string>(initialSection ?? SETTINGS_SECTIONS[0]?.id ?? "");
   const [hasDirtyEdit, setHasDirtyEdit] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -172,7 +173,7 @@ export default function SettingsModal({ onClose, initialSection  }: { onClose: (
             <h2 className="mb-6 text-xl font-semibold text-stone-900 dark:text-stone-100">
               {SETTINGS_SECTIONS.find((section) => section.id === activeSection)?.label}
             </h2>
-            {activeSection === "memory" ? <MemorySettings onDirtyChange={reportDirty} /> : ActiveComponent && <ActiveComponent />}
+            {activeSection === "account" ? <AccountSettings onAvatarChange={onAvatarChange} /> : activeSection === "memory" ? <MemorySettings onDirtyChange={reportDirty} /> : ActiveComponent && <ActiveComponent />}
           </main>
         </div>
       </div>
