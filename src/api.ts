@@ -4,6 +4,10 @@ const isLocal =
   BACKEND_HOST.includes("localhost") || BACKEND_HOST.includes("127.0.0.1");
 const BASE_URL = `${isLocal ? "http" : "https"}://${BACKEND_HOST}`;
 
+export function avatarImageUrl(url: string): string {
+  return url.startsWith("/avatars/") ? `${BASE_URL}${url}` : url;
+}
+
 export type SessionRepo = {
   id: string;
   name: string;
@@ -217,6 +221,7 @@ export type ModelOption = {
 export type Participant = {
   user_id: string;
   display_name: string;
+  avatar_url?: string | null;
 };
 
 export type LoginResponse = {
@@ -447,9 +452,20 @@ export async function getMe(): Promise<{
   email_verified: boolean;
   display_name: string;
   plan: string;
+  avatar_url: string | null;
 }> {
   const res = await apiFetch("/me");
   if (!res.ok) throw new Error("Failed to fetch user status");
+  return res.json();
+}
+
+export async function updateAvatar(avatarUrl: string | null): Promise<Awaited<ReturnType<typeof getMe>>> {
+  const res = await apiFetch("/me/avatar", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ avatar_url: avatarUrl }),
+  });
+  if (!res.ok) throw new Error("Couldn't save your profile photo.");
   return res.json();
 }
 

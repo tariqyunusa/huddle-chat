@@ -158,6 +158,7 @@ function App() {
   const [userPlan, setUserPlan] = useState<string>(
     localStorage.getItem("huddle_plan") ?? "free",
   );
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 
   const [usage, setUsage] = useState<{
     tokensUsed: number;
@@ -211,7 +212,7 @@ function App() {
   useEffect(() => {
     if (!userId) return;
     getMe()
-      .then((me) => setUserPlan(me.plan))
+      .then((me) => { setUserPlan(me.plan); setAvatarUrl(me.avatar_url); })
       .catch(() => {});
   }, [userId]);
 
@@ -256,6 +257,7 @@ function App() {
   async function handleLogout() {
     await apiLogout();
     setUserId(null);
+    setAvatarUrl(null);
     setSessions([]);
     setActiveSessionId(null);
     const url = new URL(window.location.href);
@@ -932,6 +934,7 @@ function App() {
           <div className="px-4 py-3 flex items-center justify-between">
             <UserMenu
               displayName={displayName}
+              avatarUrl={avatarUrl}
               plan={userPlan}
               onLogout={handleLogout}
               onBilling={() => setBillingOpen(true)}
@@ -1008,7 +1011,7 @@ function App() {
       )}
 
       {settingsOpen && (
-        <SettingsModal onClose={closeSettings} />
+        <SettingsModal onClose={closeSettings} onAvatarChange={setAvatarUrl} />
       )}
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">

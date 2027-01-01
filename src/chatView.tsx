@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BACKEND_HOST, fetchModels, fetchParticipants, getSessionRepos, updateSessionModel, type ModelOption, type Participant } from "./api";
+import { BACKEND_HOST, avatarImageUrl, fetchModels, fetchParticipants, getSessionRepos, updateSessionModel, type ModelOption, type Participant } from "./api";
 import {
   Plus,
   GitCompareArrows,
@@ -252,7 +252,7 @@ function colorForAuthor(name: string) {
   return PARTICIPANT_COLORS[Math.abs(hash) % PARTICIPANT_COLORS.length];
 }
 
-function Avatar({ name }: { name: string }) {
+function Avatar({ name, url }: { name: string; url?: string | null }) {
   const initial = name.charAt(0).toUpperCase();
   const colorClass = colorForAuthor(name).bg;
   return (
@@ -260,7 +260,7 @@ function Avatar({ name }: { name: string }) {
       className={`w-7 h-7 rounded-full ${colorClass} text-white text-xs font-medium flex items-center justify-center border-2 border-white`}
       title={name}
     >
-      {initial}
+      {url ? <img src={avatarImageUrl(url)} alt={name} className="size-full rounded-full object-cover" /> : initial}
     </div>
   );
 }
@@ -663,7 +663,7 @@ export default function ChatView({
         <div className="flex items-center gap-3">
           <div className="flex -space-x-2">
             {participants.map((p) => (
-              <Avatar key={p.user_id} name={p.display_name} />
+              <Avatar key={p.user_id} name={p.display_name} url={p.avatar_url} />
             ))}
           </div>
           <button
@@ -709,6 +709,7 @@ export default function ChatView({
                 key={i}
                 msg={msg}
                 isSelf={msg.author === displayName}
+                avatarUrl={participants.find((p) => p.display_name === msg.author)?.avatar_url}
               />
             ),
           )}
@@ -1078,7 +1079,7 @@ const markdownComponents = {
   },
 };
 
-function MessageRow({ msg, isSelf }: { msg: ChatMessage; isSelf: boolean }) {
+function MessageRow({ msg, isSelf, avatarUrl }: { msg: ChatMessage; isSelf: boolean; avatarUrl?: string | null }) {
   const isTalon = msg.author === "Talon";
 
   if (isSelf) {
@@ -1089,7 +1090,7 @@ function MessageRow({ msg, isSelf }: { msg: ChatMessage; isSelf: boolean }) {
         >
           {msg.content}
         </div>
-        <Avatar name={msg.author ?? ""} />
+        <Avatar name={msg.author ?? ""} url={avatarUrl} />
       </div>
     );
   }
@@ -1098,7 +1099,7 @@ function MessageRow({ msg, isSelf }: { msg: ChatMessage; isSelf: boolean }) {
   const color = colorForAuthor(msg.author ?? "");
   return (
     <div className="flex items-end gap-2">
-      <Avatar name={msg.author ?? ""} />
+      <Avatar name={msg.author ?? ""} url={avatarUrl} />
       <div className="flex max-w-lg flex-col gap-1">
         <span className={`text-xs font-medium ${color.text}`}>{msg.author}</span>
         <div className={`rounded-2xl rounded-bl-md px-4 py-2.5 text-sm ${color.bubble}`}>

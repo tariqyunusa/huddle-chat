@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { avatarImageUrl } from "./api";
 import {
   ChevronDown,
   Settings,
@@ -17,6 +18,7 @@ const PLAN_LABELS: Record<string, string> = {
 
 export default function UserMenu({
   displayName,
+  avatarUrl,
   plan,
   onLogout,
   onBilling,
@@ -24,6 +26,7 @@ export default function UserMenu({
   settingsFocusRef,
 }: {
   displayName: string;
+  avatarUrl: string | null;
   plan: string;
   onLogout: () => void;
   onBilling: () => void;
@@ -64,6 +67,7 @@ export default function UserMenu({
         onClick={() => setOpen((prev) => !prev)}
         className="flex items-center gap-2 cursor-pointer group"
       >
+        {avatarUrl ? <img src={avatarImageUrl(avatarUrl)} alt="" className="size-8 rounded-full object-cover" /> : <span className="flex size-8 items-center justify-center rounded-full bg-stone-200 text-sm font-medium text-stone-600">{displayName.charAt(0).toUpperCase()}</span>}
         <div className="text-left">
           <p className="text-sm font-medium text-stone-700 leading-tight">
             {displayName}
